@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr" data-mode="__MODE__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://e-cdns-images.dzcdn.net; connect-src __CONNECT__; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Deezer</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="record" viewBox="0 0 96 96">
+<rect width="96" height="96" fill="#c6ff6b"/>
+<g fill="#111" stroke="#c6ff6b" stroke-width=".75">
+<circle cx="60" cy="56" r="52"/><circle cx="60" cy="56" r="48"/><circle cx="60" cy="56" r="44"/><circle cx="60" cy="56" r="40"/><circle cx="60" cy="56" r="36"/><circle cx="60" cy="56" r="32"/><circle cx="60" cy="56" r="28"/><circle cx="60" cy="56" r="24"/>
+</g><circle cx="60" cy="56" r="16" fill="#c6ff6b"/><circle cx="60" cy="56" r="3" fill="#111"/>
+</symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M4 4h3v16H4zm16 0L7 12l13 8Z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3v18l15-9Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></g></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M6 18 19 5M8 5h11v11" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</defs>
+</svg>
+<main id="settings">
+<header>
+<svg aria-hidden="true"><use href="#wave"/></svg>
+<nav aria-label="Réglages">
+<button data-tab="presence" aria-pressed="true">Présence Discord</button>
+<button data-tab="privacy" aria-pressed="false">Confidentialité</button>
+<button data-tab="app" aria-pressed="false">Application</button>
+</nav>
+<small id="status"></small>
+</header>
+<div id="scroll">
+<section id="presence">
+<div class="editor">
+<h1>Présence Discord</h1>
+<label class="row lead">Partager mon écoute<input type="checkbox" id="share"></label>
+<h2>Texte affiché</h2>
+<label>Nom de l’activité
+<select id="display"><option value="deezer">Deezer</option><option value="title">Titre</option><option value="artist">Artiste</option><option value="artist_title">Artiste – Titre</option><option value="title_artist">Titre – Artiste</option><option value="custom">Personnalisé</option></select>
+</label>
+<label id="custom" hidden>Nom personnalisé<input id="name" maxlength="128" type="text"></label>
+<div class="two">
+<label>Première ligne<input id="details" maxlength="128" type="text"></label>
+<label>Deuxième ligne<input id="state" maxlength="128" type="text"></label>
+</div>
+<label>Au survol de la pochette<input id="album" maxlength="128" type="text"></label>
+<p>Insérer à la position du curseur</p>
+<div id="tokens"><button>{titre}</button><button>{artiste}</button><button>{album}</button></div>
+<h2>Apparence et liens</h2>
+<label class="row">Pochette de l’album<input type="checkbox" id="cover"></label>
+<label class="row">Barre de progression<input type="checkbox" id="clock"></label>
+<label class="row">Liens sur le texte et la pochette<input type="checkbox" id="links"></label>
+<h2>Boutons Deezer</h2>
+<div class="two"><label>Premier bouton<select id="first"></select></label><label>Libellé<input type="text" id="first_label" maxlength="32"></label></div>
+<div class="two"><label>Second bouton<select id="second"></select></label><label>Libellé<input type="text" id="second_label" maxlength="32"></label></div>
+<h2>Filtres de partage</h2>
+<label class="row">Podcasts<input type="checkbox" id="podcasts"></label>
+<label class="row">Radios en direct<input type="checkbox" id="radio"></label>
+<label class="row">Morceaux importés<input type="checkbox" id="uploads"></label>
+<label class="row">Délai avant partage, en secondes<input id="delay" type="number" min="0" max="60" step="1"></label>
+<label>Masquer les titres, artistes ou albums qui contiennent<textarea id="exclusions" maxlength="1024" rows="3" placeholder="Une expression par ligne"></textarea></label>
+</div>
+<aside>
+<div class="between"><strong>Aperçu</strong><small id="demo"></small></div>
+<div class="card">
+<div class="listening"><svg><use href="#wave"/></svg><strong id="activity"></strong></div>
+<div class="track">
+<div id="art" class="art"><svg><use href="#record"/></svg><img alt="" hidden></div>
+<div class="meta"><strong id="line1"></strong><span id="line2"></span><small id="line3"></small></div>
+</div>
+<div id="clockView"><progress id="elapsed" value="0" max="1"></progress><div class="between time"><span id="start"></span><span id="end"></span></div></div>
+<div id="buttons"></div>
+</div>
+<p id="hint"></p>
+<button data-cmd="pause" id="suspend" hidden>Suspendre le partage</button>
+</aside>
+</section>
+<section id="privacy" hidden>
+<h1>Centre de confidentialité</h1>
+<label class="row lead"><span>Bloquer les traceurs connus<small>Les protections de sécurité restent actives en permanence.</small></span><input id="block_trackers" type="checkbox"></label>
+<div class="between"><h2>Requêtes bloquées <span id="total">0</span></h2><button id="clear" disabled>Effacer le journal</button></div>
+<p id="privacyInfo">Les 100 derniers blocages restent en mémoire jusqu’à la fermeture de l’application. Seuls le domaine, l’heure et le motif sont conservés.</p>
+<div class="log"><div class="logRow"><span>Heure</span><span>Domaine</span><span>Motif</span></div><div id="rows"></div><p id="empty">Aucune requête bloquée pendant cette session.</p></div>
+</section>
+<section id="app" hidden>
+<div class="between"><h1>Application</h1><small id="version"></small></div>
+<h2>Démarrage et fermeture</h2>
+<label class="row" id="win"><span>Lancer avec Windows<small>Appliqué immédiatement pour ce compte Windows.</small></span><input id="startup" type="checkbox" disabled></label>
+<label class="row"><span>Restaurer la dernière session<small>Enregistre la dernière page compatible, le morceau et sa position sur cet appareil. La lecture reste manuelle.</small></span><input type="checkbox" id="restore"></label>
+<button id="resume" hidden>Ouvrir le dernier morceau</button>
+<label class="row">Quitter en fermant la fenêtre principale<input id="quit_on_close" type="checkbox"></label>
+<label class="row">Infobulle de l’icône de notification<select id="tooltip"><option value="name">Deezer</option><option value="version">Version</option><option value="name_version">Deezer et version</option><option value="artist_title">Artiste – Titre</option><option value="title_artist">Titre – Artiste</option></select></label>
+<h2>Fenêtres flottantes</h2>
+<div class="row"><span>Mini-lecteur<small>Garder les commandes et la pochette au premier plan.</small></span><button data-cmd="mini">Ouvrir le mini-lecteur</button></div>
+<div class="row"><span>Paroles synchronisées<small>Fichier LRC local ou recherche facultative sur LRCLIB.</small></span><button data-cmd="lyrics">Ouvrir les paroles</button></div>
+</section>
+</div>
+<footer><span id="result" role="status"></span><button id="cancel" disabled>Annuler</button><button id="save" class="primary" disabled>Enregistrer</button></footer>
+</main>
+<main id="mini">
+<div class="art" id="miniArt"><svg><use href="#wave"/></svg><img alt="" hidden></div>
+<div class="miniBody">
+<strong id="miniTitle">Aucune lecture</strong><small id="miniArtist">Ouvre un morceau dans Deezer</small>
+<div class="timeline"><progress max="1" value="0" id="position"></progress><span id="time" class="time"></span></div>
+<div class="controls">
+<button data-cmd="previous" title="Précédent" aria-label="Précédent"><svg><use href="#prev"/></svg></button>
+<button data-cmd="play" title="Lecture ou pause" aria-label="Lecture ou pause" class="primary"><svg><use id="playIcon" href="#play"/></svg></button>
+<button data-cmd="next" title="Suivant" aria-label="Suivant"><svg class="flip"><use href="#prev"/></svg></button>
+<button data-cmd="lyrics" title="Paroles" aria-label="Paroles"><svg><use href="#mic"/></svg></button>
+<button data-cmd="show" title="Afficher Deezer" aria-label="Afficher Deezer"><svg><use href="#expand"/></svg></button>
+</div>
+</div>
+</main>
+<main id="lyrics">
+<div class="between"><strong id="lyricTitle">Paroles synchronisées</strong><button data-cmd="show">Deezer ↗</button></div>
+<div id="lines">
+<p id="before"></p><strong id="line"></strong><p id="after"></p>
+<div id="message" role="status">Lance un morceau dans Deezer.</div>
+</div>
+<div class="between" id="sync" hidden><button id="earlier" aria-label="Avancer les paroles">− 0,5 s</button><span id="offset"></span><button id="later" aria-label="Retarder les paroles">+ 0,5 s</button></div>
+<div class="between"><button id="openFile" disabled>Ouvrir un LRC</button><input type="file" id="file" accept=".lrc" hidden>
+<label id="remoteLabel">LRCLIB<input type="checkbox" id="remote"></label></div>
+<small id="disclosure">Activer LRCLIB envoie titre, artiste, album et durée à lrclib.net tant que cette fenêtre reste ouverte.</small>
+</main>
+<script>/*__CODE__*/</script>
+</body></html>

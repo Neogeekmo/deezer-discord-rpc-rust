@@ -1,0 +1,308 @@
+// Separate, application-owned documents. No IPC handler is ever attached to Deezer.
+use crate::{
+    Result,
+    app::Action,
+    config::{Settings, Tooltip},
+    player::{Display, Presence, Track},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tao::{
+    dpi::LogicalSize,
+    event_loop::{EventLoopProxy, EventLoopWindowTarget},
+    window::{Window, WindowBuilder, WindowId},
+};
+use wry::{NewWindowResponse, PermissionResponse, WebContext, WebView, WebViewBuilder};
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Kind {
+    Settings,
+    Mini,
+    Lyrics,
+}
+
+impl Kind {
+    pub fn from_menu(id: &str) -> Option<Self> {
+        match id {
+            "settings" | "privacy" => Some(Self::Settings),
+            "mini" => Some(Self::Mini),
+            "lyrics" => Some(Self::Lyrics),
+            _ => None,
+        }
+    }
+
+    fn info(self) -> (&'static str, &'static str, u32, u32, u32, u32) {
+        match self {
+            Self::Settings => ("settings", "Deezer · Réglages", 990, 740, 620, 470),
+            Self::Mini => ("mini", "Deezer · Mini-lecteur", 390, 142, 325, 125),
+            Self::Lyrics => ("lyrics", "Deezer · Paroles", 460, 338, 340, 260),
+        }
+    }
+
+    fn html(self) -> String {
+        let network = if self == Self::Lyrics {
+            "https://lrclib.net"
+        } else {
+            "'none'"
+        };
+        include_str!("ui/index.html")
+            .replace("__MODE__", self.info().0)
+            .replace("__CONNECT__", network)
+            .replace("/*__STYLE__*/", include_str!("ui/style.css"))
+            .replace("/*__CODE__*/", include_str!("ui/ui.js"))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Edit {
+    pub display: Display,
+    pub presence: Presence,
+    pub share: bool,
+    pub block_trackers: bool,
+    pub restore: bool,
+    pub quit_on_close: bool,
+    pub tooltip: Tooltip,
+}
+
+impl Edit {
+    pub fn apply(self, s: &mut Settings) {
+        s.display = self.display;
+        s.presence = self.presence;
+        s.share = self.share;
+        s.block_trackers = self.block_trackers;
+        s.restore = self.restore;
+        s.quit_on_close = self.quit_on_close;
+        s.tooltip = self.tooltip;
+        s.last.validate(s.restore);
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "action",
+    content = "value",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+pub enum Message {
+    Ready,
+    Tab(String),
+    Preview(Box<Edit>),
+    Save(Box<Edit>),
+    Startup(bool),
+    Clear,
+    Resume,
+    Control(String),
+}
+
+impl Message {
+    pub fn decode(kind: Kind, raw: &str) -> Option<Self> {
+        if raw.len() > 8192 {
+            return None;
+        }
+        let m: Self = serde_json::from_str(raw).ok()?;
+        let settings = kind == Kind::Settings;
+        let allowed = match &m {
+            Self::Ready => true,
+            Self::Tab(tab) => settings && matches!(tab.as_str(), "presence" | "privacy" | "app"),
+            Self::Preview(e) | Self::Save(e) => settings && e.presence.valid(),
+            Self::Control(id) => match kind {
+                Kind::Settings => matches!(id.as_str(), "mini" | "lyrics" | "pause"),
+                Kind::Mini => matches!(
+                    id.as_str(),
+                    "show" | "play" | "previous" | "next" | "lyrics"
+                ),
+                Kind::Lyrics => id == "show",
+            },
+            _ => settings,
+        };
+        allowed.then_some(m)
+    }
+}
+
+pub struct Panel {
+    // Drop order matters on Windows.
+    view: WebView,
+    window: Window,
+    pub kind: Kind,
+    pub ready: bool,
+}
+impl Panel {
+    pub fn id(&self) -> WindowId {
+        self.window.id()
+    }
+    pub fn send(&self, topic: &str, data: &Value) {
+        if self.ready {
+            let _ =
+                self.view
+                    .evaluate_script(&format!("window.receive({},{});", json!(topic), data));
+        }
+    }
+}
+
+pub struct Panels {
+    items: Vec<Panel>,
+    context: WebContext,
+    pub draft: Option<Box<Edit>>,
+    pub journal_version: Option<u64>,
+}
+
+impl Panels {
+    pub fn new(path: std::path::PathBuf) -> Self {
+        Self {
+            items: Vec::new(),
+            context: WebContext::new(Some(path)),
+            draft: None,
+            journal_version: None,
+        }
+    }
+    pub fn has(&self, kind: Kind) -> bool {
+        self.items.iter().any(|w| w.kind == kind)
+    }
+    pub fn floating(&self) -> bool {
+        self.has(Kind::Mini) || self.has(Kind::Lyrics)
+    }
+    pub fn get(&self, kind: Kind) -> Option<&Panel> {
+        self.items.iter().find(|w| w.kind == kind)
+    }
+    pub fn find(&mut self, id: WindowId) -> Option<&mut Panel> {
+        self.items.iter_mut().find(|w| w.id() == id)
+    }
+    pub fn close(&mut self, id: WindowId) {
+        self.items.retain(|p| p.id() != id);
+        if !self.has(Kind::Settings) {
+            self.draft = None;
+            self.journal_version = None;
+        }
+    }
+    pub fn show(
+        &mut self,
+        kind: Kind,
+        target: &EventLoopWindowTarget<Action>,
+        proxy: EventLoopProxy<Action>,
+    ) -> Result<()> {
+        if let Some(item) = self.get(kind) {
+            item.window.set_minimized(false);
+            item.window.set_focus();
+            return Ok(());
+        }
+        let (_, title, w, h, minw, minh) = kind.info();
+        let window = WindowBuilder::new()
+            .with_title(title)
+            .with_visible(false)
+            .with_inner_size(LogicalSize::new(w, h))
+            .with_min_inner_size(LogicalSize::new(minw, minh))
+            .with_always_on_top(kind != Kind::Settings)
+            .build(target)?;
+        let id = window.id();
+        let initial = std::cell::Cell::new(true);
+        let builder = WebViewBuilder::new_with_web_context(&mut self.context)
+            .with_html(kind.html())
+            .with_background_color((0, 0, 0, 255))
+            .with_devtools(false)
+            .with_clipboard(false)
+            .with_navigation_handler(move |url| {
+                // NavigateToString reports a data URL during the first navigation.
+                // Only the embedded HTML loaded by the host may enter this WebView.
+                initial.replace(false)
+                    && (url == "about:blank"
+                        || url.starts_with("data:text/html;charset=utf-8;base64,"))
+            })
+            .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+            .with_permission_handler(|_| PermissionResponse::Deny)
+            .with_download_started_handler(|_, _| false)
+            .with_drag_drop_handler(|_| true)
+            .with_ipc_handler(move |req| {
+                if req.uri() == "about:blank"
+                    && let Some(message) = Message::decode(kind, req.body())
+                {
+                    let _ = proxy.send_event(Action::Panel(id, message));
+                }
+            });
+        #[cfg(windows)]
+        let builder = {
+            use wry::WebViewBuilderExtWindows;
+            builder
+                .with_default_context_menus(false)
+                .with_browser_accelerator_keys(false)
+                .with_browser_extensions_enabled(false)
+        };
+        #[cfg(target_os = "linux")]
+        let view = {
+            use tao::platform::unix::WindowExtUnix;
+            use wry::WebViewBuilderExtUnix;
+            builder.build_gtk(window.default_vbox().ok_or("Conteneur GTK absent")?)?
+        };
+        #[cfg(not(target_os = "linux"))]
+        let view = builder.build(&window)?;
+        #[cfg(windows)]
+        crate::webview2::harden(&view)?;
+        window.set_visible(!cfg!(test));
+        self.items.push(Panel {
+            view,
+            window,
+            kind,
+            ready: false,
+        });
+        Ok(())
+    }
+
+    pub fn settings(&self, s: &Settings, tab: &str) {
+        if let Some(p) = self.get(Kind::Settings) {
+            #[cfg(windows)]
+            let startup = crate::desktop::startup().ok();
+            #[cfg(not(windows))]
+            let startup = None::<bool>;
+            let data = json!({
+                "config":s, "startup":startup, "windows":cfg!(windows),
+                "tab":tab, "version":env!("CARGO_PKG_VERSION")
+            });
+            p.send("settings", &data);
+        }
+    }
+    pub fn now(&self, track: Option<&Track>) {
+        if !self.floating() {
+            return;
+        }
+        let data = track.map(Track::local).unwrap_or(Value::Null);
+        for p in &self.items {
+            if p.kind != Kind::Settings {
+                p.send("now", &data);
+            }
+        }
+    }
+    pub fn preview(&self, s: &Settings, track: Option<&Track>, now: u64) {
+        if let Some(panel) = self.get(Kind::Settings) {
+            let (display, presence) = self
+                .draft
+                .as_ref()
+                .map(|e| (e.display, &e.presence))
+                .unwrap_or((s.display, &s.presence));
+            let demo;
+            let sample = match track {
+                Some(t) => t,
+                None => {
+                    demo = Track::example();
+                    &demo
+                }
+            };
+            let activity = sample.activity(display, presence, now);
+            let caption = (track.is_none() && presence.cover).then(|| sample.caption(presence));
+            let data = json!({
+                "demo":track.is_none(), "allowed":sample.allowed(presence),
+                "playing":sample.playing, "caption":caption,
+                "payload":activity.payload(), "cover":presence.cover
+            });
+            panel.send("preview", &data);
+        }
+    }
+    pub fn reply(&self, text: &str) {
+        if let Some(p) = self.get(Kind::Settings) {
+            p.send("result", &json!(text));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
