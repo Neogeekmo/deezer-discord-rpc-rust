@@ -27,7 +27,9 @@ wry = "0.58"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = [
+# COM types passed to WebView2 must match the windows version used by webview2-com and wry.
+webview2-windows = { package = "windows", version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+windows = { version = "0.101", features = [
     "Win32_Globalization",
     "Win32_Security",
     "Win32_Storage_FileSystem",
