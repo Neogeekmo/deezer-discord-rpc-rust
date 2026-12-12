@@ -9,11 +9,11 @@ mod tests;
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Display {
-    #[default]
     Deezer,
     Title,
     Artist,
     ArtistTitle,
+    #[default]
     TitleArtist,
     Custom,
 }

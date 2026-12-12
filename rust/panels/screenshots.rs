@@ -18,7 +18,7 @@ use windows::{
 use wry::WebViewExtWindows;
 
 fn show_settings(panels: &Panels, track: &Track) {
-    let config: Settings = serde_json::from_value(json!({"share":true})).unwrap();
+    let config = Settings::default();
     let panel = panels.get(Kind::Settings).unwrap();
     panel.send(
         "settings",
@@ -29,7 +29,7 @@ fn show_settings(panels: &Panels, track: &Track) {
     );
     panel.send(
         "status",
-        &json!({"text":t("connected"),"paused":false,"share":true}),
+        &json!({"text":t("connected"),"paused":false,"share":config.share}),
     );
     panel.send("updates", &json!({"status":"current"}));
     let now = SystemTime::now()
