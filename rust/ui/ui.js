@@ -21,10 +21,32 @@ for (const el of document.querySelectorAll("[data-cmd]")) {
   el.onclick = () => post("control", el.dataset.cmd);
 }
 
-const rootKeys = ["share","display","block_trackers","restore","quit_on_close","tooltip"];
+const rootKeys = ["language","auto_update","share","display","block_trackers","restore","quit_on_close","tooltip"];
 const presenceKeys = ["name","details","state","album","cover","clock","links","first",
   "first_label","second","second_label","uploads","podcasts","radio","exclusions","delay"];
 let saved, timer, currentTab, latestJournal;
+let locale = /*__LANG__*/null;
+const t = key => locale.strings[key] ?? "";
+function translate(data) {
+  locale = data;
+  document.documentElement.lang = data.code;
+  document.documentElement.dir = data.code === "ar" ? "rtl" : "ltr";
+  for (const el of document.querySelectorAll("[data-i]")) el.textContent = t(el.dataset.i);
+  for (const el of document.querySelectorAll("[data-aria]")) {
+    el.title = el.ariaLabel = t(el.dataset.aria);
+  }
+  $("language").replaceChildren(new Option(t("system"),""),
+    ...data.choices.map(([code,name]) => new Option(name,code)));
+  for (const id of ["first","second"]) {
+    $(id).replaceChildren(...["none","track","artist","album"].map(key=>new Option(t(key),key)));
+  }
+  for (const opt of document.querySelectorAll("option[value=artist_title],option[value=title_artist]"))
+    opt.textContent = opt.value.split("_").map(t).join(" – ");
+  const half = (0.5).toLocaleString(data.code);
+  text("earlier","− " + half + " s");
+  text("later","+ " + half + " s");
+  if (latestJournal) journal(latestJournal);
+}
 function tab(name) {
   if (!name || name === currentTab) return;
   currentTab = name;
@@ -71,22 +93,20 @@ function change() {
   $("cancel").disabled = false;
   const draft = edit();
   const bytes = s => new TextEncoder().encode(s).length;
-  const error = !Number.isInteger(draft.presence.delay) || !$("delay").validity.valid
-    ? "Choisis un délai entier entre 0 et 60 secondes."
-    : Object.entries(draft.presence).some(([k,v]) => typeof v === "string" &&
-        /[\u0000-\u001f\u007f-\u009f]/.test(k === "exclusions" ? v.replace(/[\n\r]/g,"") : v))
-      ? "Supprime les caractères de contrôle dans les champs."
-    : bytes(draft.presence.exclusions) > 1024 ? "Raccourcis la liste des exclusions."
-    : ["name","details","state","album"].some(id => bytes(draft.presence[id]) > 384)
-      ? "Raccourcis le texte de la présence." : "";
+  const invalid = !Number.isInteger(draft.presence.delay) || !$("delay").validity.valid ||
+    Object.entries(draft.presence).some(([k,v]) => typeof v === "string" &&
+        /[\u0000-\u001f\u007f-\u009f]/.test(k === "exclusions" ? v.replace(/[\n\r]/g,"") : v)) ||
+    bytes(draft.presence.exclusions) > 1024 ||
+    ["name","details","state","album"].some(id => bytes(draft.presence[id]) > 384);
+  const error = invalid ? t("invalid") : "";
   $("save").disabled = !!error;
-  text("result",error || "Modifications non enregistrées");
+  text("result",error || t("dirty"));
   if (!error) timer = setTimeout(() => post("preview", draft), 100);
 }
 function preview(data) {
   const p = data.payload;
-  text("demo", data.demo ? "Exemple fictif" : data.playing ? "En lecture" : "En pause");
-  text("activity", "Écoute " + p.name);
+  text("demo", t(data.demo ? "demo" : data.playing ? "playing" : "stopped"));
+  text("activity", p.name);
   text("line1", p.details);
   text("line2", p.state);
   text("line3", p.assets?.large_text || data.caption);
@@ -107,24 +127,20 @@ function preview(data) {
     return el;
   }));
   const delay = $("delay").valueAsNumber;
-  text("hint", !data.allowed ? "Ce morceau est exclu du partage." :
-    !$("share").checked ? "Le partage est désactivé. Cet aperçu reste sur ton appareil." :
-    !data.playing ? "Rien n’est envoyé pendant la pause." :
-    delay ? "Partage après " + delay + " s de lecture." :
-    "Le rendu et les boutons peuvent varier selon le client Discord.");
+  text("hint", !data.allowed ? t("excluded") : !$("share").checked ? t("local") :
+    !data.playing ? t("stopped") : delay ? "⏱ " + delay + " s" : "");
 }
 function journal(data) {
   latestJournal = data;
   if (currentTab !== "privacy") return;
-  text("total", data.total.toLocaleString("fr-FR"));
+  text("total", data.total.toLocaleString(locale.code));
   show("empty", !data.rows.length);
   $("clear").disabled = !data.rows.length;
-  const reasons = {ad:"Publicité", tracker:"Traceur", security:"Sécurité"};
-  const format = new Intl.DateTimeFormat("fr-FR", {timeStyle:"medium"});
+  const format = new Intl.DateTimeFormat(locale.code, {timeStyle:"medium"});
   $("rows").replaceChildren(...data.rows.map(r => {
     const row = document.createElement("div");
     row.className = "logRow";
-    for (const field of [format.format(r.at * 1000),r.host,reasons[r.reason]]) {
+    for (const field of [format.format(r.at * 1000),r.host || t("masked"),t(r.reason)]) {
       const el = document.createElement("span");
       el.textContent = field;
       row.append(el);
@@ -134,10 +150,6 @@ function journal(data) {
 }
 if (mode === "settings") {
   for (const el of document.querySelectorAll("[data-tab]")) el.onclick = () => tab(el.dataset.tab);
-  for (const id of ["first","second"]) {
-    for (const [k,v] of Object.entries({none:"Aucun",track:"Morceau ou épisode",artist:"Artiste",album:"Album"}))
-      $(id).add(new Option(v,k));
-  }
   let field = $("details");
   for (const id of ["name","details","state","album"]) $(id).onfocus = () => { field = $(id); };
   for (const button of $("tokens").children) button.onclick = () => {
@@ -173,12 +185,12 @@ function now(data) {
   identity = key;
   sampled = performance.now();
   if (mode === "mini") {
-    text("miniTitle",song?.title || "Aucune lecture");
-    text("miniArtist",song ? song.artist : "Ouvre un morceau dans Deezer");
+    text("miniTitle",song?.title || t("idle"));
+    text("miniArtist",song ? song.artist : t("start"));
     artwork("miniArt",song?.cover);
     $("playIcon").setAttribute("href",song?.playing ? "#pause" : "#play");
   } else if (mode === "lyrics") {
-    text("lyricTitle", song ? [song.title,song.artist].filter(Boolean).join(" · ") : "Paroles synchronisées");
+    text("lyricTitle", song ? [song.title,song.artist].filter(Boolean).join(" · ") : t("lyrics"));
     $("openFile").disabled = song?.position == null;
     if (changed) {
       resetLines();
@@ -189,9 +201,9 @@ function now(data) {
 }
 function tick() {
   if (mode === "mini") {
-    const t = position()/1000;
-    $("position").value = song?.duration ? t/song.duration : 0;
-    text("time",song?.duration ? time(t) : "");
+    const elapsed = position()/1000;
+    $("position").value = song?.duration ? elapsed/song.duration : 0;
+    text("time",song?.duration ? time(elapsed) : "");
   } else if (lines.length) sync();
   clearTimeout(timer);
   if (song?.playing && song.position != null && (mode === "mini" || lines.length) && !document.hidden)
@@ -226,11 +238,11 @@ function resetLines() {
   show("sync",false);
 }
 function sync() {
-  const t = position() - offset;
+  const timestamp = position() - offset;
   let left = 0, right = lines.length;
   while (left < right) {
     const mid = (left + right) >> 1;
-    if (lines[mid].ms <= t) left = mid + 1;
+    if (lines[mid].ms <= timestamp) left = mid + 1;
     else right = mid;
   }
   const i = left - 1;
@@ -242,12 +254,12 @@ function sync() {
 }
 function adjust(ms) {
   offset = target(offset + ms,-30000,30000);
-  text("offset",source + "  ·  " + (offset>0?"+":"") + (offset/1000).toLocaleString("fr-FR") + " s");
+  text("offset",source + "  ·  " + (offset>0?"+":"") + (offset/1000).toLocaleString(locale.code) + " s");
   tick();
 }
 function loadLyrics(raw, label) {
   lines = parseLrc(raw);
-  if (!lines.length) { text("message","Aucune ligne synchronisée. Essaie un autre fichier LRC."); return; }
+  if (!lines.length) { text("message",t("notFound")); return; }
   source = label;
   text("message","");
   show("sync",true);
@@ -255,16 +267,16 @@ function loadLyrics(raw, label) {
 }
 const limit = 256 * 1024;
 async function lookup() {
-  if (!song) return text("message","Lance un morceau dans Deezer.");
-  if (song.position == null) return text("message","Position de lecture indisponible.");
-  if (!$("remote").checked) return text("message","Ouvre les paroles au format LRC ou active LRCLIB.");
+  if (!song) return text("message",t("start"));
+  if (song.position == null) return text("message",t("unavailable"));
+  if (!$("remote").checked) return text("message",t("choose"));
   if (!song.song || !song.artist || !song.duration || !song.album)
-    return text("message","Ce morceau ne permet pas la recherche. Ouvre un fichier LRC.");
+    return text("message",t("choose"));
   const version = generation;
   const controller = new AbortController();
   request = controller;
   const timeout = setTimeout(() => controller.abort(),10000);
-  text("message","Recherche sur LRCLIB…");
+  text("message",t("search"));
   try {
     const params = new URLSearchParams({track_name:song.title, artist_name:song.artist,
       album_name:song.album, duration:String(song.duration)});
@@ -272,7 +284,7 @@ async function lookup() {
       credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal:controller.signal
     });
     if (version !== generation) return;
-    if (response.status === 404) return text("message","Paroles introuvables. Tu peux ouvrir un LRC.");
+    if (response.status === 404) return text("message",t("notFound"));
     if (!response.ok || +response.headers.get("content-length") > limit) throw Error();
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -288,9 +300,9 @@ async function lookup() {
     if (version !== generation) return;
     if (typeof result.syncedLyrics === "string" && result.syncedLyrics)
       loadLyrics(result.syncedLyrics,"LRCLIB");
-    else text("message",result.instrumental ? "Morceau instrumental." : "Aucune version synchronisée. Ouvre un LRC.");
+    else text("message",t("notFound"));
   } catch {
-    if (version === generation) text("message","LRCLIB indisponible. Tu peux ouvrir un LRC.");
+    if (version === generation) text("message","LRCLIB · " + t("unavailable"));
   } finally {
     clearTimeout(timeout);
     if (version === generation) request = null;
@@ -310,36 +322,54 @@ if (mode === "lyrics") {
     resetLines();
     const version = generation;
     if (!/\.lrc$/i.test(file.name) || file.size > limit)
-      return text("message","Choisis un fichier .lrc de 256 Kio maximum.");
+      return text("message",t("fileError"));
     try {
       const raw = await file.text();
       if (version === generation) loadLyrics(raw,"LRC");
-    } catch { if (version === generation) text("message","Lecture du fichier impossible."); }
+    } catch { if (version === generation) text("message",t("fileError")); }
   };
 }
 if (mode !== "settings") document.addEventListener("visibilitychange",tick);
 
 window.receive = (topic,data) => {
   switch (topic) {
+    case "locale":
+      translate(data);
+      if (mode === "mini") now(song);
+      if (mode === "lyrics") {
+        text("lyricTitle", song ? [song.title,song.artist].filter(Boolean).join(" · ") : t("lyrics"));
+        if (lines.length) {text("message",""); adjust(0);}
+        else if (song) text("message", t("choose"));
+      }
+      break;
+    case "updates":
+      $("check").disabled = data.status === "checking";
+      text("updateState", [t(data.status), data.version && "v" + data.version].filter(Boolean).join(" · "));
+      show("download",!!data.version);
+      break;
     case "settings":
       populate(data.config);
       tab(data.tab);
-      text("version","Version " + data.version);
+      text("version","v" + data.version);
+      $("tooltip").options[1].textContent = "v" + data.version;
+      $("tooltip").options[2].textContent = "Deezer v" + data.version;
+      show("updateBox",data.windows);
       show("win",data.windows);
       $("startup").disabled = data.startup == null;
       $("startup").checked = !!data.startup;
       $("block_trackers").disabled = !data.windows;
-      if (!data.windows) text("privacyInfo","Le filtrage des requêtes nécessite Windows et WebView2.");
+      if (!data.windows) text("privacyInfo",t("unavailable"));
       break;
     case "startup":
       $("startup").disabled = false;
       $("startup").checked = data.ok ? data.enabled : !data.enabled;
-      text("result",data.ok ? "Démarrage Windows mis à jour" : "Impossible de modifier le démarrage Windows");
+      text("result",data.ok ? t("saved") : t("failed"));
       break;
     case "status":
       text("status",data.text);
       show("suspend",data.share);
-      text("suspend",data.paused ? "Reprendre le partage" : "Suspendre le partage");
+      show("retry",data.retry);
+      text("suspend",data.paused ? t("resume") : t("pause"));
       break;
     case "result": text("result",data); break;
     case "preview": preview(data); break;
@@ -348,4 +378,5 @@ window.receive = (topic,data) => {
     case "now": now(data); break;
   }
 };
+translate(locale);
 post("ready");

@@ -7,6 +7,14 @@ fn only_settings_can_change_windows_or_privacy() {
     assert!(Message::decode(Kind::Lyrics, r#"{"action":"clear"}"#).is_none());
     assert!(Message::decode(Kind::Settings, r#"{"action":"control","value":"quit"}"#).is_none());
     assert!(Message::decode(Kind::Settings, &" ".repeat(8193)).is_none());
+    for id in ["check", "download"] {
+        let message = json!({"action":"control","value":id}).to_string();
+        assert!(Message::decode(Kind::Settings, &message).is_some());
+        assert!(Message::decode(Kind::Mini, &message).is_none());
+        assert!(Message::decode(Kind::Lyrics, &message).is_none());
+    }
+    let url = r#"{"action":"control","value":"https://example.com/installer.exe"}"#;
+    assert!(Message::decode(Kind::Settings, url).is_none());
 }
 
 #[cfg(windows)]
@@ -67,7 +75,7 @@ fn local_panels() -> Result<()> {
                 let mut cfg = Settings::default();
                 e.apply(&mut cfg);
                 let activity = track.activity(cfg.display, &cfg.presence, 1_000_000);
-                if activity.payload()["details"] == "Lou Rivage" {
+                if activity.payload()["details"] == "Lou Rivage" && cfg.language=="ar" && !cfg.auto_update {
                     done |= 8;
                 }
             }
@@ -96,6 +104,15 @@ fn local_panels() -> Result<()> {
 
 #[cfg(windows)]
 const SETTINGS: &str = r#"(() => {
+    if ($("language").options.length !== 28 || !edit().auto_update) return false;
+    window.receive("updates",{status:"checking"});
+    if (!$("check").disabled || !$("download").hidden) return false;
+    window.receive("updates",{status:"available",version:"0.10.0"});
+    if ($("download").hidden || !$("updateState").textContent.includes("0.10.0")) return false;
+    window.receive("updates",{status:"current"});
+    if (!$("download").hidden || $("check").disabled) return false;
+    $("language").value="ar";
+    $("auto_update").checked=false;
     tab("privacy");
     $("details").value="{artiste}";
     post("save",edit());

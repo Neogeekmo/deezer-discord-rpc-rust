@@ -3,6 +3,7 @@ name: Rust (Windows x64)
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
 
@@ -29,16 +30,31 @@ jobs:
       - name: Run tests
         run: cargo test --release --locked
 
-      - name: Build
-        run: cargo build --release --locked
-
-      - name: Package
+      - name: Package and test Windows installer
+        shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path dist
-          Copy-Item -LiteralPath target/release/deezer-discord-rpc.exe, README.md, LICENSE -Destination dist
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+          ./packaging/package.ps1 -Tag $tag -SmokeTest
 
       - uses: actions/upload-artifact@v4
         with:
-          name: deezer-discord-rpc-rust-win-x64
-          path: dist/
+          name: windows-x64
+          path: |
+            dist/*-Setup.exe
+            dist/*-Setup.exe.sha256
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" ./*-Setup.exe ./*-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

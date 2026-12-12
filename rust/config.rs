@@ -28,6 +28,8 @@ pub enum Tooltip {
 #[derive(Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
+    pub language: String,
+    pub auto_update: bool,
     pub share: bool,
     pub block_trackers: bool,
     pub quit_on_close: bool,
@@ -43,6 +45,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: String::new(),
+            auto_update: true,
             share: false,
             block_trackers: true,
             quit_on_close: false,
@@ -81,6 +85,9 @@ impl Settings {
             && let Ok(mut settings) = serde_json::from_slice::<Self>(&bytes)
             && settings.presence.valid()
         {
+            if !crate::i18n::valid(&settings.language) {
+                settings.language.clear();
+            }
             settings.last.validate(settings.restore);
             return Ok(settings);
         }
@@ -99,7 +106,7 @@ pub struct Profile {
 impl Profile {
     pub fn open() -> Result<Self> {
         let dirs = ProjectDirs::from("io", "", "DeezerDiscordRPC-Rust")
-            .ok_or("Dossier utilisateur introuvable")?;
+            .ok_or(crate::i18n::t("unavailable"))?;
         Self::at(dirs.data_local_dir())
     }
 
@@ -119,10 +126,7 @@ impl Profile {
         match lock.try_lock() {
             Ok(()) => (),
             Err(TryLockError::WouldBlock) => {
-                return Err(
-                    "Application déjà ouverte. Utilisez son icône dans la zone de notification."
-                        .into(),
-                );
+                return Err(crate::i18n::t("running").into());
             }
             Err(TryLockError::Error(e)) => return Err(e.into()),
         }
@@ -140,7 +144,7 @@ impl Profile {
     pub fn save(&self) -> Result<()> {
         let data = serde_json::to_vec_pretty(&self.settings)?;
         if data.len() > 8192 {
-            return Err("Préférences trop longues".into());
+            return Err(crate::i18n::t("failed").into());
         }
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let tmp = self.dir.join(format!("settings-{stamp}.tmp"));

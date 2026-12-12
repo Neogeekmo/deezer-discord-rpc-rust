@@ -18,12 +18,14 @@ use crate::{
     Result,
     config::Profile,
     discord::{Client, Status},
+    i18n::{self, t},
     panels::{Kind, Message, Panels},
     player::{self, Track},
     policy,
     privacy::Journal,
     session::{self, Resume},
     tray::{NAME, Tray},
+    updates::Updates,
 };
 
 pub enum Action {
@@ -31,6 +33,7 @@ pub enum Action {
     #[cfg(windows)]
     TaskbarReady,
     Menu(String),
+    Checked(std::result::Result<Option<semver::Version>, ()>),
     Discord(Status),
     Loading,
     Loaded,
@@ -115,11 +118,22 @@ fn seconds() -> u64 {
         .as_secs()
 }
 
+fn settings_button(version: Option<&semver::Version>) -> String {
+    let update = version.map(|v| format!("{} · v{v}", t("available")));
+    include_str!("settings-button.js")
+        .replace(
+            "__LABEL__",
+            &serde_json::json!(format!("{} · {NAME}", t("settings"))).to_string(),
+        )
+        .replace("__UPDATE__", &serde_json::json!(update).to_string())
+}
+
 struct App<'a> {
     window: &'a Window,
     view: &'a WebView,
     events: EventLoopProxy<Action>,
     tray: Tray,
+    updates: Updates,
     profile: &'a mut Profile,
     client: &'a Client,
     status: Status,
@@ -156,27 +170,38 @@ impl App<'_> {
     }
     fn refresh_status(&self) {
         let share = self.profile.settings.share;
-        self.tray.discord(self.status, share, self.paused);
-        self.window.set_title(if !share {
-            "Deezer · Partage Discord désactivé · Réglages via l’icône de notification"
-        } else if self.paused {
-            "Deezer · Partage Discord suspendu"
-        } else {
-            NAME
-        });
+        self.tray
+            .refresh(self.paused, self.updates.available.as_ref());
+        let status = match self.status {
+            _ if !share => "off",
+            _ if self.paused => "paused",
+            Status::Connected => "connected",
+            Status::Retrying => "offline",
+            _ => "connecting",
+        };
+        self.window.set_title(&format!("{NAME} · {}", t(status)));
         if let Some(panel) = self.panels.get(Kind::Settings) {
-            let text = match self.status {
-                _ if !share => "Partage désactivé",
-                _ if self.paused => "Partage suspendu",
-                Status::Connected => "Discord connecté",
-                Status::Retrying => "Discord indisponible",
-                _ => "Connexion en cours",
-            };
             panel.send(
                 "status",
-                &serde_json::json!({"text":text,"paused":self.paused,"share":share}),
+                &serde_json::json!({
+                    "text": t(status), "retry": status=="offline",
+                    "paused": self.paused, "share": share
+                }),
             );
+            panel.send("updates", &self.updates.data());
         }
+    }
+
+    fn inject_settings(&self) {
+        if cfg!(windows) && self.player_page() {
+            let script = settings_button(self.updates.available.as_ref());
+            let _ = self.view.evaluate_script(&script);
+        }
+    }
+
+    fn check_updates(&mut self) {
+        self.updates.start(self.events.clone());
+        self.refresh_status();
     }
 
     fn preview(&self) {
@@ -342,24 +367,29 @@ impl App<'_> {
         }
     }
 
-    fn navigate(&mut self, label: &str, loaded: bool) {
+    fn navigate(&mut self, loaded: bool) {
         self.loaded = loaded;
         self.player_loaded = self.player_page();
-        self.tray.page(label);
+        self.inject_settings();
         self.reset();
     }
 
     fn handle(&mut self, action: Action, target: &EventLoopWindowTarget<Action>) -> bool {
         match action {
-            Action::Loading => self.navigate("Chargement de Deezer…", false),
+            Action::Loading => self.navigate(false),
             Action::Loaded if self.view.url().is_ok_and(|url| policy::navigation(&url)) => {
-                self.navigate("Deezer chargé", true)
+                self.navigate(true)
             }
-            Action::Offline | Action::Loaded => self.navigate("Deezer hors ligne", false),
+            Action::Offline | Action::Loaded => self.navigate(false),
             Action::Sample(id, raw) => {
                 if self.poll.accept(id) && self.watching() && self.player_page() {
                     self.sample(Track::read(&raw));
                 }
+            }
+            Action::Checked(result) => {
+                self.updates.finish(result);
+                self.refresh_status();
+                self.inject_settings();
             }
             Action::Discord(status) => {
                 self.status = status;
@@ -381,7 +411,7 @@ impl App<'_> {
         self.journal
             .trackers
             .set(self.profile.settings.block_trackers);
-        self.tray.select("", &mut self.profile.settings);
+
         if !self.profile.settings.restore {
             self.resume = Resume::default();
         }
@@ -389,13 +419,10 @@ impl App<'_> {
         self.refresh_preferences(reset_sharing);
         self.bookmark_page();
         let saved = self.profile.save().is_ok();
-        self.tray.save_result(saved);
+
         self.panels.settings(&self.profile.settings, "");
-        self.panels.reply(if saved {
-            "Réglages enregistrés"
-        } else {
-            "Échec de l’enregistrement sur disque"
-        });
+        self.panels
+            .reply(if saved { t("saved") } else { t("failed") });
     }
 
     fn panel(&mut self, id: WindowId, msg: Message, target: &EventLoopWindowTarget<Action>) {
@@ -444,8 +471,27 @@ impl App<'_> {
                 if old.share != edit.share {
                     self.paused = false;
                 }
+                let refresh_tray = old.share != edit.share || old.language != edit.language;
+                let language_changed = old.language != edit.language;
+                let check_now = !old.auto_update && edit.auto_update;
                 edit.apply(&mut self.profile.settings);
-                self.apply(changed);
+                if refresh_tray
+                    && let Ok(tray) = Tray::new(&self.profile.settings, self.events.clone())
+                {
+                    self.tray = tray;
+                }
+                if language_changed {
+                    self.panels.relocalize();
+                    self.inject_settings();
+                    #[cfg(windows)]
+                    if let Some(bar) = &mut self.taskbar {
+                        bar.relocalize();
+                    }
+                }
+                self.apply(changed || language_changed);
+                if check_now {
+                    self.check_updates();
+                }
             }
             Message::Startup(enabled) => {
                 #[cfg(windows)]
@@ -500,12 +546,17 @@ impl App<'_> {
             if kind == Kind::Settings {
                 self.tab = if id == "privacy" {
                     "privacy"
+                } else if self.updates.available.is_some() {
+                    "app"
+                } else if self.panels.has(kind) {
+                    self.tab
                 } else {
                     "presence"
                 };
             }
             if let Err(e) = self.panels.show(kind, target, self.events.clone()) {
-                self.tray.page("Impossible d’ouvrir la fenêtre");
+                self.window
+                    .set_title(&format!("{NAME} · {}", t("unavailable")));
                 eprintln!("{e}");
             } else if kind == Kind::Settings
                 && let Some(panel) = self.panels.get(kind)
@@ -519,20 +570,18 @@ impl App<'_> {
             "quit" => return true,
             "show" => self.visible(true),
             "reload" => {
-                self.navigate("Chargement de Deezer…", false);
+                self.navigate(false);
                 if self.view.load_url(policy::START).is_err() {
-                    self.navigate("Deezer hors ligne", false);
+                    self.navigate(false);
                 }
             }
             "retry" => self.client.retry(),
-            "back" | "forward"
-                if self.loaded && self.view.url().is_ok_and(|url| policy::navigation(&url)) =>
-            {
-                let _ = self.view.evaluate_script(if id == "back" {
-                    "history.back()"
-                } else {
-                    "history.forward()"
-                });
+            "check" => self.check_updates(),
+            #[cfg(windows)]
+            "download" => {
+                if !self.updates.download() {
+                    self.panels.reply(t("unavailable"));
+                }
             }
             "play" | "previous" | "next" if self.player_page() => {
                 let script = match id {
@@ -549,22 +598,7 @@ impl App<'_> {
                 self.paused = !self.paused;
                 self.refresh_preferences(true);
             }
-            "play" | "previous" | "next" | "pause" | "back" | "forward" => (),
-            _ => {
-                let s = &mut self.profile.settings;
-                let old_display = s.display;
-                match id {
-                    "share" => {
-                        s.share = !s.share;
-                        self.paused = false;
-                    }
-                    "close" => s.quit_on_close = !s.quit_on_close,
-                    "trackers" => s.block_trackers = !s.block_trackers,
-                    _ => self.tray.select(id, s),
-                }
-                let changed = id == "share" || old_display != s.display;
-                self.apply(changed);
-            }
+            _ => (),
         }
         false
     }
@@ -572,6 +606,7 @@ impl App<'_> {
 
 pub fn run() -> Result<()> {
     let mut profile = Profile::open()?;
+    i18n::select(&profile.settings.language);
     let (width, height) = profile.settings.size();
     let mut events = EventLoopBuilder::<Action>::with_user_event().build();
     let pixels = image::load_from_memory(include_bytes!("assets/app.png"))?.into_rgba8();
@@ -599,6 +634,7 @@ pub fn run() -> Result<()> {
         window: &window,
         view: &view,
         events: events.create_proxy(),
+        updates: Updates::default(),
         tray: Tray::new(&profile.settings, events.create_proxy())?,
         panels: Panels::new(profile.browser_dir().with_file_name("panels")),
         tab: "presence",
@@ -620,10 +656,13 @@ pub fn run() -> Result<()> {
         taskbar: crate::desktop::Taskbar::new(&window, events.create_proxy()).ok(),
     };
     app.visible(true);
+    if cfg!(windows) && app.profile.settings.auto_update {
+        app.check_updates();
+    }
     app.refresh_status();
     app.reset();
     if view.load_url(&app.resume.start()).is_err() {
-        app.navigate("Deezer hors ligne", false);
+        app.navigate(false);
     }
     events.run_return(|event, target, flow| {
         let exit = match event {
@@ -665,6 +704,13 @@ pub fn run() -> Result<()> {
             }
             Event::MainEventsCleared => {
                 let now = Instant::now();
+                if app
+                    .updates
+                    .deadline(app.profile.settings.auto_update)
+                    .is_some_and(|when| now >= when)
+                {
+                    app.check_updates();
+                }
                 if app.watching() && now >= app.next_poll {
                     app.tick();
                 }
@@ -680,6 +726,7 @@ pub fn run() -> Result<()> {
             .then_some(app.next_poll)
             .into_iter()
             .chain(app.showing_log().then_some(app.next_log))
+            .chain(app.updates.deadline(app.profile.settings.auto_update))
             .min();
         *flow = if exit {
             ControlFlow::Exit

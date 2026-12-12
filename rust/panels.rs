@@ -3,6 +3,7 @@ use crate::{
     Result,
     app::Action,
     config::{Settings, Tooltip},
+    i18n::{self, t},
     player::{Display, Presence, Track},
 };
 use serde::Deserialize;
@@ -33,9 +34,9 @@ impl Kind {
 
     fn info(self) -> (&'static str, &'static str, u32, u32, u32, u32) {
         match self {
-            Self::Settings => ("settings", "Deezer · Réglages", 990, 740, 620, 470),
-            Self::Mini => ("mini", "Deezer · Mini-lecteur", 390, 142, 325, 125),
-            Self::Lyrics => ("lyrics", "Deezer · Paroles", 460, 338, 340, 260),
+            Self::Settings => ("settings", t("settings"), 990, 740, 620, 470),
+            Self::Mini => ("mini", t("mini"), 390, 142, 325, 125),
+            Self::Lyrics => ("lyrics", t("lyrics"), 460, 338, 340, 260),
         }
     }
 
@@ -50,12 +51,20 @@ impl Kind {
             .replace("__CONNECT__", network)
             .replace("/*__STYLE__*/", include_str!("ui/style.css"))
             .replace("/*__CODE__*/", include_str!("ui/ui.js"))
+            .replace(
+                "/*__LANG__*/null",
+                &i18n::panel().to_string().replace('<', "\\u003c"),
+            )
     }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Edit {
+    #[serde(default)]
+    pub language: String,
+    #[serde(default = "enabled")]
+    pub auto_update: bool,
     pub display: Display,
     pub presence: Presence,
     pub share: bool,
@@ -65,10 +74,19 @@ pub struct Edit {
     pub tooltip: Tooltip,
 }
 
+fn enabled() -> bool {
+    true
+}
+
 impl Edit {
     pub fn apply(self, s: &mut Settings) {
+        let old = [t("listen"), t("viewAlbum")];
+        i18n::select(&self.language);
+        s.language = self.language;
+        s.auto_update = self.auto_update;
         s.display = self.display;
         s.presence = self.presence;
+        s.presence.relocalize(old);
         s.share = self.share;
         s.block_trackers = self.block_trackers;
         s.restore = self.restore;
@@ -106,9 +124,14 @@ impl Message {
         let allowed = match &m {
             Self::Ready => true,
             Self::Tab(tab) => settings && matches!(tab.as_str(), "presence" | "privacy" | "app"),
-            Self::Preview(e) | Self::Save(e) => settings && e.presence.valid(),
+            Self::Preview(e) | Self::Save(e) => {
+                settings && e.presence.valid() && i18n::valid(&e.language)
+            }
             Self::Control(id) => match kind {
-                Kind::Settings => matches!(id.as_str(), "mini" | "lyrics" | "pause"),
+                Kind::Settings => matches!(
+                    id.as_str(),
+                    "mini" | "lyrics" | "pause" | "retry" | "reload" | "check" | "download"
+                ),
                 Kind::Mini => matches!(
                     id.as_str(),
                     "show" | "play" | "previous" | "next" | "lyrics"
@@ -189,7 +212,7 @@ impl Panels {
         }
         let (_, title, w, h, minw, minh) = kind.info();
         let window = WindowBuilder::new()
-            .with_title(title)
+            .with_title(format!("Deezer · {title}"))
             .with_visible(false)
             .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(LogicalSize::new(minw, minh))
@@ -248,6 +271,14 @@ impl Panels {
         Ok(())
     }
 
+    pub fn relocalize(&self) {
+        let locale = i18n::panel();
+        for p in &self.items {
+            p.window.set_title(&format!("Deezer · {}", p.kind.info().1));
+            p.send("locale", &locale);
+        }
+    }
+
     pub fn settings(&self, s: &Settings, tab: &str) {
         if let Some(p) = self.get(Kind::Settings) {
             #[cfg(windows)]
@@ -304,5 +335,7 @@ impl Panels {
     }
 }
 
+#[cfg(all(test, windows))]
+mod screenshots;
 #[cfg(test)]
 mod tests;
