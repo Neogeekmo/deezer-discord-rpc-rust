@@ -109,7 +109,15 @@ The script writes the unsigned installer and its `.sha256` file to `dist/`. On t
 
 `-SmokeTest` uses a separate application ID and dummy profile to test installation, reinstallation and both uninstall options. For unattended removal, `unins000.exe /VERYSILENT` keeps user data unless you add `/PURGEDATA=1`.
 
-To publish, bump the version in `Cargo.toml`, refresh `Cargo.lock`, and push a matching stable tag such as `v0.3.0` on the release commit. The [Windows workflow](.github/workflows/build.yml) runs checks and installer tests before creating a GitHub release with the installer and checksum. Branch builds upload workflow artifacts only.
+To publish, set a new stable version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. From the release commit on `main`, derive the tag from Cargo so it matches the version embedded in the app.
+
+```powershell
+$version = (cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-Json).packages[0].version
+if (!$version) { throw 'Cannot read the release version' }
+git tag "v$version" && git push --atomic origin main "refs/tags/v$version"
+```
+
+The [Windows workflow](.github/workflows/build.yml) checks the tag before compiling, tests the installer, then publishes the installer and checksum. If a release already exists for that tag, the workflow attaches the files without overwriting existing assets. Branch builds upload workflow artifacts only.
 
 ### Verify changes
 

@@ -1,12 +1,15 @@
 #Requires -Version 7.2
-param([string]$Tag, [switch]$SmokeTest)
+param([string]$Tag, [switch]$SmokeTest, [switch]$CheckVersionOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\.."
 $package = (cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-Json).packages[0]
+if ($LASTEXITCODE -ne 0 -or !$package) { throw 'Cannot read Cargo package metadata' }
 $version = $package.version
-if ($version -notmatch '^\d+\.\d+\.\d+$' -or ($Tag -and $Tag -cne "v$version")) {
-    throw "Expected a stable tag matching Cargo.toml (v$version)"
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Expected a stable Cargo version, got '$version'" }
+if ($Tag -and $Tag -cne "v$version") {
+    throw "Tag '$Tag' does not match Cargo.toml (v$version). Update Cargo.toml and Cargo.lock before tagging the release commit."
 }
+if ($CheckVersionOnly) { return }
 cargo build --locked --release
 if ($LASTEXITCODE) { throw 'Cargo build failed' }
 
@@ -54,6 +57,7 @@ $lines = foreach ($code in $languages.Keys) {
 if ($LASTEXITCODE) { throw 'Installer compilation failed' }
 $asset = "Deezer-Discord-RPC-$version-x64-Setup.exe"
 $hash = (Get-FileHash -LiteralPath "dist/$asset").Hash.ToLowerInvariant()
-"$hash  $asset" | Set-Content "dist/$asset.sha256" -Encoding ascii
+# The Linux release job reads this filename with sha256sum.
+"$hash  $asset`n" | Set-Content "dist/$asset.sha256" -Encoding ascii -NoNewline
 Write-Host "dist/$asset  $hash"
 if ($SmokeTest) { & "$PSScriptRoot\test-install.ps1" -Compiler $compiler -Version $version }
