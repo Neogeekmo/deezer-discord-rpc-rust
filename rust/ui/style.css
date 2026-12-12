@@ -111,7 +111,13 @@ html[data-mode=mini] #mini{display:flex!important;align-items:center;justify-con
 #settings .primary:hover:enabled{background:#d6adff}
 #settings .primary:disabled{background:#343239;color:#b8b5c3;opacity:1}
 #settings #updateBox .row>span:first-child{flex:1}
-#updateState{color:var(--accent)}
+#updateRow{flex-wrap:wrap}
+#updateRow>span{min-width:min(100%,220px)}
+#updateState{color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#updateState.error{color:#ffacb4}
+#updateProgress{margin:9px 0 2px;max-width:330px}
+#install{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding-block:9px}
+#install svg{width:17px;height:17px}
 #settings button{line-height:1.2}
 #settings .tools{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 #result{overflow-wrap:anywhere}

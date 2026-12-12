@@ -91,9 +91,14 @@
 <div class="between"><h1 data-i="app"></h1><small id="version"></small></div>
 <label class="row"><span data-i="language"></span><select id="language"></select></label>
 <div id="updateBox" hidden>
-<div class="row"><span><strong data-i="updates"></strong><small id="updateState" role="status"></small></span>
+<div class="row" id="updateRow">
+<span><strong data-i="updates" id="updateTitle"></strong><small id="updateState" role="status"></small>
+<progress id="updateProgress" aria-labelledby="updateTitle" max="100" hidden></progress></span>
 <button id="check" data-cmd="check" data-i="check"></button>
-<button id="download" data-cmd="download" data-i="download" class="primary" hidden></button></div>
+<button id="install" data-cmd="install" class="primary" hidden>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.1 6M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<span data-i="install"></span></button>
+</div>
 <label class="row"><span data-i="automatic"></span><input id="auto_update" type="checkbox"></label>
 </div>
 <label class="row" id="win"><span data-i="startup"></span><input id="startup" type="checkbox" disabled></label>

@@ -130,7 +130,7 @@ impl Message {
             Self::Control(id) => match kind {
                 Kind::Settings => matches!(
                     id.as_str(),
-                    "mini" | "lyrics" | "pause" | "retry" | "reload" | "check" | "download"
+                    "mini" | "lyrics" | "pause" | "retry" | "reload" | "check" | "install"
                 ),
                 Kind::Mini => matches!(
                     id.as_str(),

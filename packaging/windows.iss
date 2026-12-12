@@ -2,9 +2,11 @@
 #ifdef Smoke
   #define Id "DeezerDiscordRPC-Test-" + Smoke
   #define Name "Deezer Discord RPC Test " + Smoke
+  #define RunExe "probe.exe"
 #else
   #define Id "DeezerDiscordRPC-Rust"
   #define Name "Deezer Discord RPC"
+  #define RunExe Exe
 #endif
 
 [Setup]
@@ -36,6 +38,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef Smoke
+; The isolated updater test must never open the user's real Deezer profile.
+Source: "..\target\probe-{#Smoke}.exe"; DestDir: "{app}"; DestName: "{#RunExe}"; Flags: ignoreversion
+#endif
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -43,7 +49,8 @@ Name: "{userprograms}\{#Name}"; Filename: "{app}\{#Exe}"
 Name: "{userdesktop}\{#Name}"; Filename: "{app}\{#Exe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#RunExe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#RunExe}"; Parameters: "--updated"; Flags: nowait skipifnotsilent; Check: IsAppUpdate
 
 [Code]
 const
@@ -55,6 +62,11 @@ const
 
 function Attributes(Path: String): Cardinal;
   external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function IsAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
 
 function OrdinaryDirectory(Path: String): Boolean;
 begin
@@ -72,6 +84,7 @@ begin
 
   { Only application-owned files. Leave unrelated user files untouched. }
   DeleteFile(Data + '\app.lock');
+  DeleteFile(Data + '\update.exe');
   DeleteFile(Data + '\settings.json');
   DelTree(Data + '\settings.invalid-*', False, True, False);
   DelTree(Data + '\settings-*.tmp', False, True, False);

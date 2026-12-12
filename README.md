@@ -44,9 +44,11 @@ Right-click the tray icon to open either window. For online lyrics, turn on [LRC
 
 ## Updates and uninstall
 
-By default, the app checks GitHub for a new stable release at startup and every 24 hours while running. The check sends no listening history or Deezer credentials. In **Settings → Application**, you can turn off automatic checks or choose **Check now**.
+Starting with v0.3.3, the app checks GitHub at startup and every 24 hours while running. When it finds a newer stable release, it downloads the Windows installer in the background and verifies its size and SHA-256 against the GitHub release. The app sends no listening history or Deezer credentials. Turn off automatic checks and downloads under **Settings → Application** to use **Check now** instead.
 
-When an update is available, the gear and the tray’s **Settings** entry show the new version. Click **Download** under **Application** to open the installer link in your browser. Quit the app, then run the installer. You’ll stay signed in.
+Look for a small purple arrow on the gear. Click it to see the version and download progress. You can keep listening until you're ready. Save or cancel any pending changes, then choose **Restart and install**. The app closes, installs the update silently and reopens with your settings and Deezer session intact. If the download fails, use **Check now** to retry.
+
+Upgrading from v0.3.2 or earlier? Quit the app from the tray and run the [latest installer](https://github.com/Neogeekmo/deezer-discord-rpc-rust/releases/latest) once to get the built-in updater.
 
 <details>
 <summary>View application settings</summary>
@@ -107,7 +109,7 @@ To build and test the installer, run this script in PowerShell 7.2 or newer.
 
 The script writes the unsigned installer and its `.sha256` file to `dist/`. On the first run it downloads a pinned portable [Inno Setup](https://jrsoftware.org/isinfo.php) compiler and three [installer translations](https://jrsoftware.org/inno-setup/translations) to `target/tools` and verifies their SHA-256 hashes.
 
-`-SmokeTest` uses a separate application ID and dummy profile to test installation, reinstallation and both uninstall options. For unattended removal, `unins000.exe /VERYSILENT` keeps user data unless you add `/PURGEDATA=1`.
+`-SmokeTest` uses a separate application ID and dummy profile to test installation, silent upgrade, restart and both uninstall options. Only an explicit silent update with `/UPDATE=1` relaunches the player. For unattended removal, `unins000.exe /VERYSILENT` keeps user data unless you add `/PURGEDATA=1`.
 
 To publish, set a new stable version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. From the release commit on `main`, derive the tag from Cargo so it matches the version embedded in the app.
 
@@ -127,13 +129,14 @@ cargo clippy --release --all-targets --locked -- -D warnings
 cargo test --release --locked
 ```
 
-Run the optional integration tests individually on Windows. The login and release checks contact public endpoints. The screenshot test overwrites the six README images and loads the cover from Deezer.
+Run the optional integration tests individually on Windows. The login and release checks contact public endpoints. The installer test downloads and verifies the latest public package without running it. The screenshot test overwrites the six README images and loads the cover from Deezer.
 
 ```powershell
 cargo test --release --locked local_panels -- --ignored
 cargo test --release --locked settings_button_click -- --ignored
 cargo test --release --locked deezer_login_page -- --ignored
 cargo test --release --locked public_release -- --ignored
+cargo test --release --locked public_installer -- --ignored
 cargo test --release --locked readme_screenshots -- --ignored
 ```
 

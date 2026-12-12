@@ -7,7 +7,7 @@ fn only_settings_can_change_windows_or_privacy() {
     assert!(Message::decode(Kind::Lyrics, r#"{"action":"clear"}"#).is_none());
     assert!(Message::decode(Kind::Settings, r#"{"action":"control","value":"quit"}"#).is_none());
     assert!(Message::decode(Kind::Settings, &" ".repeat(8193)).is_none());
-    for id in ["check", "download"] {
+    for id in ["check", "install"] {
         let message = json!({"action":"control","value":id}).to_string();
         assert!(Message::decode(Kind::Settings, &message).is_some());
         assert!(Message::decode(Kind::Mini, &message).is_none());
@@ -84,13 +84,14 @@ fn local_panels() -> Result<()> {
                 }
             }
             Event::UserEvent(Action::Panel(_, Message::Control(s))) if s == "show" => done |= 16,
+            Event::UserEvent(Action::Panel(_, Message::Control(s))) if s == "install" => done |= 32,
             Event::UserEvent(Action::Sample(bit, result)) => {
                 eprintln!("Panel {bit}: {result}");
                 if result == "true" { done |= bit; }
             }
             _ => ()
         }
-        if done == 31 || Instant::now() >= end { *flow = ControlFlow::Exit; }
+        if done == 63 || Instant::now() >= end { *flow = ControlFlow::Exit; }
     });
     drop(panels);
     for _ in 0..20 {
@@ -100,8 +101,8 @@ fn local_panels() -> Result<()> {
         std::thread::sleep(Duration::from_millis(100));
     }
     assert_eq!(
-        done, 31,
-        "Settings + mini + lyrics + validated save + file picker"
+        done, 63,
+        "Settings + mini + lyrics + validated save + file picker + update request"
     );
     Ok(())
 }
@@ -112,11 +113,21 @@ const SETTINGS: &str = r#"(() => {
     if (!$("share").checked || $("display").value !== "title_artist" ||
         $("activity").textContent !== "Nuit claire - Lou Rivage") return false;
     window.receive("updates",{status:"checking"});
-    if (!$("check").disabled || !$("download").hidden) return false;
-    window.receive("updates",{status:"available",version:"0.10.0"});
-    if ($("download").hidden || !$("updateState").textContent.includes("0.10.0")) return false;
+    if (!$("check").disabled || !$("install").hidden) return false;
+    window.receive("updates",{status:"downloading",version:"0.10.0",progress:63});
+    if ($("updateProgress").hidden || $("updateProgress").value !== 63 || !$("install").hidden) return false;
+    window.receive("updates",{status:"updateFailed",version:"0.10.0"});
+    if (!$("install").hidden || $("check").hidden || $("check").disabled || !$("updateProgress").hidden) return false;
+    window.receive("updates",{status:"ready",version:"0.10.0"});
+    if ($("install").hidden || $("install").disabled || !$("check").hidden ||
+        !$("updateState").textContent.includes("0.10.0")) return false;
+    $("auto_update").click();
+    if (!$("install").disabled) return false;
+    $("cancel").click();
+    if ($("install").disabled) return false;
+    $("install").click();
     window.receive("updates",{status:"current"});
-    if (!$("download").hidden || $("check").disabled) return false;
+    if (!$("install").hidden || $("check").disabled || $("check").hidden) return false;
     $("language").value="ar";
     $("auto_update").checked=false;
     $("share").checked=false;

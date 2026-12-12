@@ -149,6 +149,10 @@ impl Profile {
         self.dir.join("webview")
     }
 
+    pub fn update_path(&self) -> PathBuf {
+        self.dir.join("update.exe")
+    }
+
     pub fn save(&self) -> Result<()> {
         let data = serde_json::to_vec_pretty(&self.settings)?;
         if data.len() > 8192 {

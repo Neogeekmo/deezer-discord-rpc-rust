@@ -85,12 +85,14 @@ function populate(config) {
   }
   dependents();
   $("save").disabled = $("cancel").disabled = true;
+  $("install").disabled = false;
   text("result","");
 }
 function change() {
   clearTimeout(timer);
   dependents();
   $("cancel").disabled = false;
+  $("install").disabled = true;
   const draft = edit();
   const bytes = s => new TextEncoder().encode(s).length;
   const invalid = !Number.isInteger(draft.presence.delay) || !$("delay").validity.valid ||
@@ -342,11 +344,19 @@ window.receive = (topic,data) => {
         else if (song) text("message", t("choose"));
       }
       break;
-    case "updates":
+    case "updates": {
+      const preparing = data.status === "downloading";
+      const ready = data.status === "ready";
+      show("check", !preparing && !ready);
       $("check").disabled = data.status === "checking";
-      text("updateState", [t(data.status), data.version && "v" + data.version].filter(Boolean).join(" · "));
-      show("download",!!data.version);
+      show("install",ready);
+      show("updateProgress",preparing);
+      $("updateProgress").value = data.progress || 0;
+      $("updateState").classList.toggle("error", ["checkFailed","updateFailed"].includes(data.status));
+      const percent = preparing && (data.progress || 0) + " %";
+      text("updateState", [t(data.status), data.version && "v" + data.version, percent].filter(Boolean).join(" · "));
       break;
+    }
     case "settings":
       populate(data.config);
       tab(data.tab);

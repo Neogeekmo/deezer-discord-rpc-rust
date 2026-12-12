@@ -353,13 +353,14 @@ dependencies = [
 
 [[package]]
 name = "deezer-discord-rpc"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "directories",
  "image",
  "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tao",
  "tokio",
  "tray-icon",

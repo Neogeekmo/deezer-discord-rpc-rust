@@ -25,7 +25,7 @@ use crate::{
     privacy::Journal,
     session::{self, Resume},
     tray::{NAME, Tray},
-    updates::Updates,
+    updates::{Installer, UpdateEvent, Updates},
 };
 
 pub enum Action {
@@ -33,7 +33,7 @@ pub enum Action {
     #[cfg(windows)]
     TaskbarReady,
     Menu(String),
-    Checked(std::result::Result<Option<semver::Version>, ()>),
+    Update(UpdateEvent),
     Discord(Status),
     Loading,
     Loaded,
@@ -134,6 +134,7 @@ struct App<'a> {
     events: EventLoopProxy<Action>,
     tray: Tray,
     updates: Updates,
+    pending_install: Option<Installer>,
     profile: &'a mut Profile,
     client: &'a Client,
     status: Status,
@@ -200,7 +201,8 @@ impl App<'_> {
     }
 
     fn check_updates(&mut self) {
-        self.updates.start(self.events.clone());
+        self.updates
+            .start(self.events.clone(), self.profile.update_path());
         self.refresh_status();
     }
 
@@ -386,17 +388,27 @@ impl App<'_> {
                     self.sample(Track::read(&raw));
                 }
             }
-            Action::Checked(result) => {
-                self.updates.finish(result);
-                self.refresh_status();
-                self.inject_settings();
+            Action::Update(event) => {
+                let progress = matches!(event, UpdateEvent::Progress(_));
+                self.updates.receive(event);
+                if progress {
+                    if let Some(panel) = self.panels.get(Kind::Settings) {
+                        panel.send("updates", &self.updates.data());
+                    }
+                } else {
+                    self.refresh_status();
+                    self.inject_settings();
+                }
             }
             Action::Discord(status) => {
                 self.status = status;
                 self.refresh_status();
             }
             Action::Menu(id) => return self.menu(&id, target),
-            Action::Panel(id, message) => self.panel(id, message, target),
+            Action::Panel(id, message) => {
+                self.panel(id, message, target);
+                return self.pending_install.is_some();
+            }
             #[cfg(windows)]
             Action::TaskbarReady => {
                 if let Some(bar) = &mut self.taskbar {
@@ -450,6 +462,10 @@ impl App<'_> {
                 } else {
                     self.preview();
                 }
+            }
+            #[cfg(windows)]
+            Message::Control(command) if command == "install" && panel.kind == Kind::Settings => {
+                self.pending_install = self.updates.take_ready();
             }
             Message::Control(command) => {
                 self.menu(&command, target);
@@ -577,12 +593,6 @@ impl App<'_> {
             }
             "retry" => self.client.retry(),
             "check" => self.check_updates(),
-            #[cfg(windows)]
-            "download" => {
-                if !self.updates.download() {
-                    self.panels.reply(t("unavailable"));
-                }
-            }
             "play" | "previous" | "next" if self.player_page() => {
                 let script = match id {
                     "play" => {
@@ -604,7 +614,7 @@ impl App<'_> {
     }
 }
 
-pub fn run() -> Result<()> {
+pub fn run() -> Result<Option<Installer>> {
     let mut profile = Profile::open()?;
     i18n::select(&profile.settings.language);
     let (width, height) = profile.settings.size();
@@ -635,6 +645,7 @@ pub fn run() -> Result<()> {
         view: &view,
         events: events.create_proxy(),
         updates: Updates::default(),
+        pending_install: None,
         tray: Tray::new(&profile.settings, events.create_proxy())?,
         panels: Panels::new(profile.browser_dir().with_file_name("panels")),
         tab: "presence",
@@ -656,6 +667,13 @@ pub fn run() -> Result<()> {
         taskbar: crate::desktop::Taskbar::new(&window, events.create_proxy()).ok(),
     };
     app.visible(true);
+    #[cfg(windows)]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--updated")
+    {
+        let _ = std::fs::remove_file(app.profile.update_path());
+    }
     if cfg!(windows) && app.profile.settings.auto_update {
         app.check_updates();
     }
@@ -735,9 +753,11 @@ pub fn run() -> Result<()> {
         };
     });
     app.bookmark_page();
+    let installer = app.pending_install.take();
     drop(app);
     client.shutdown();
-    profile.save()
+    profile.save()?;
+    Ok(installer)
 }
 #[cfg(test)]
 mod tests;

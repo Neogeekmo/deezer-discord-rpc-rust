@@ -206,12 +206,14 @@ fn settings_button_click() -> Result<()> {
                 let script = settings_button(None);
                 // Repeated page notifications must leave just one visible target.
                 view.evaluate_script(&script).unwrap();
-                view.evaluate_script(&script).unwrap();
+                let updated = settings_button(Some(&semver::Version::new(0, 10, 0)));
+                view.evaluate_script(&updated).unwrap();
                 let send = proxy.clone();
                 let center = r#"(() => {
                     const buttons = document.querySelectorAll('#deezer-discord-rpc-settings');
                     if (buttons.length !== 1) return [];
                     const {x,y,width,height} = buttons[0].getBoundingClientRect();
+                    if (width !== 38 || height !== 38) return [];
                     return [x+width/2,y+height/2];
                 })()"#;
                 view.evaluate_script_with_callback(center, move |raw| {
