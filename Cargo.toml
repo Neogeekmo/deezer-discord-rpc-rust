@@ -1,9 +1,10 @@
 [package]
 name = "deezer-discord-rpc"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
-description = "Deezer avec présence Discord locale"
+description = "Deezer player with optional Discord Rich Presence"
+repository = "https://github.com/Neogeekmo/deezer-discord-rpc-rust"
 publish = false
 build = "rust/build.rs"
 
@@ -16,6 +17,8 @@ directories = "6"
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+semver = "1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 tao = "0.38"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tray-icon = "0.28"
@@ -25,6 +28,7 @@ wry = "0.58"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
+    "Win32_Globalization",
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Pipes",

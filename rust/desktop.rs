@@ -174,6 +174,10 @@ impl Taskbar {
             })
         }
     }
+    pub fn relocalize(&mut self) {
+        self.playing = !self.playing;
+        self.refresh(false, !self.playing);
+    }
     pub fn refresh(&mut self, ready: bool, playing: bool) {
         if !ready && self.playing == playing {
             return;
@@ -185,7 +189,8 @@ impl Taskbar {
         if !self.added && !ready {
             return;
         }
-        let buttons = ["Précédent", "Lecture / Pause", "Suivant"]
+        let buttons = BUTTONS
+            .map(crate::i18n::t)
             .into_iter()
             .enumerate()
             .map(|(i, label)| {

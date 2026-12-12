@@ -9,11 +9,11 @@ mod tests;
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Display {
-    #[default]
     Deezer,
     Title,
     Artist,
     ArtistTitle,
+    #[default]
     TitleArtist,
     Custom,
 }
@@ -61,16 +61,16 @@ impl Default for Presence {
     fn default() -> Self {
         Self {
             name: "Deezer".into(),
-            details: "{titre}".into(),
-            state: "{artiste}".into(),
+            details: "{title}".into(),
+            state: "{artist}".into(),
             album: "{album}".into(),
             cover: true,
             clock: true,
             links: true,
             first: Link::Track,
-            first_label: "Écouter sur Deezer".into(),
+            first_label: crate::i18n::t("listen").into(),
             second: Link::None,
-            second_label: "Voir l’album".into(),
+            second_label: crate::i18n::t("viewAlbum").into(),
             uploads: true,
             podcasts: true,
             radio: true,
@@ -81,6 +81,14 @@ impl Default for Presence {
 }
 
 impl Presence {
+    pub fn relocalize(&mut self, old: [&str; 2]) {
+        if self.first_label == old[0] {
+            self.first_label = crate::i18n::t("listen").into();
+        }
+        if self.second_label == old[1] {
+            self.second_label = crate::i18n::t("viewAlbum").into();
+        }
+    }
     pub fn valid(&self) -> bool {
         self.delay <= 60
             && self.exclusions.len() <= 1024
@@ -268,11 +276,11 @@ impl Track {
         while let Some((before, after)) = rest.split_once('{') {
             text.push_str(before);
             match after.split_once('}') {
-                Some(("titre", tail)) => {
+                Some(("titre" | "title", tail)) => {
                     text.push_str(&self.title);
                     rest = tail;
                 }
-                Some(("artiste", tail)) => {
+                Some(("artiste" | "artist", tail)) => {
                     text.push_str(&self.artist);
                     rest = tail;
                 }

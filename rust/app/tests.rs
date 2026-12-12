@@ -144,3 +144,120 @@ fn old_read_cannot_publish_after_pause_navigation_or_timeout() {
     assert!(poll.accept(current));
     assert!(!poll.accept(current));
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "Checks the injected link in a hidden WebView2 with a local test document"]
+fn settings_button_click() -> Result<()> {
+    use tao::platform::windows::EventLoopBuilderExtWindows;
+    use webview2_com::{
+        CallDevToolsProtocolMethodCompletedHandler, WebResourceRequestedEventHandler,
+    };
+    use windows::{
+        Win32::UI::Shell::SHCreateMemStream,
+        core::{HSTRING, w},
+    };
+    use wry::WebViewExtWindows;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let dir = std::env::temp_dir().join(format!("deezer-button-{stamp}"));
+    let mut events = EventLoopBuilder::<Action>::with_user_event()
+        .with_any_thread(true)
+        .build();
+    let window = WindowBuilder::new().with_visible(false).build(&events)?;
+    let mut context = WebContext::new(Some(dir.clone()));
+    let proxy = events.create_proxy();
+    let view = browser(
+        &window,
+        &mut context,
+        proxy.clone(),
+        Rc::new(Journal::new(true)),
+    )?;
+    let env = view.environment();
+    // SAFETY: this test WebView has a temporary profile. Serve a local
+    // document for every request so no account or remote DOM is involved.
+    unsafe {
+        let mut token = 0;
+        view.webview().add_WebResourceRequested(
+            &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                if let Some(args) = args {
+                    let stream =
+                        SHCreateMemStream(Some(b"<!doctype html><body>test</body>")).unwrap();
+                    let response = env.CreateWebResourceResponse(
+                        &stream,
+                        200,
+                        w!("OK"),
+                        w!("Content-Type: text/html"),
+                    )?;
+                    args.SetResponse(&response)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+    }
+    let end = Instant::now() + Duration::from_secs(10);
+    let mut clicked = false;
+    let mut due = end;
+    let mut point = None;
+    view.load_url("https://www.deezer.com/en/")?;
+    events.run_return(|event, _, flow| {
+        match event {
+            Event::UserEvent(Action::Loaded) => {
+                let script = settings_button(None);
+                // Repeated page notifications must leave just one visible target.
+                view.evaluate_script(&script).unwrap();
+                view.evaluate_script(&script).unwrap();
+                let send = proxy.clone();
+                let center = r#"(() => {
+                    const buttons = document.querySelectorAll('#deezer-discord-rpc-settings');
+                    if (buttons.length !== 1) return [];
+                    const {x,y,width,height} = buttons[0].getBoundingClientRect();
+                    return [x+width/2,y+height/2];
+                })()"#;
+                view.evaluate_script_with_callback(center, move |raw| {
+                    let _ = send.send_event(Action::Sample(0, raw));
+                }).unwrap();
+            }
+            Event::UserEvent(Action::Sample(_, raw)) => {
+                // Wait for a compositor frame before sending pointer events to a hidden view.
+                due = Instant::now() + Duration::from_millis(750);
+                point = Some(serde_json::from_str::<[f64; 2]>(&raw).expect("a single gear"));
+            }
+            Event::MainEventsCleared if point.is_some() && Instant::now() >= due => {
+                let [x, y] = point.take().unwrap();
+                due = end;
+                for (event, buttons) in [("mousePressed", 1), ("mouseReleased", 0)] {
+                    let data = serde_json::json!({
+                        "type":event, "button":"left", "buttons":buttons, "clickCount":1, "x":x, "y":y
+                    });
+                    // SAFETY: send a click only to this test WebView, on the owning thread.
+                    unsafe {
+                        let handler = CallDevToolsProtocolMethodCompletedHandler::create(
+                            Box::new(|result, _| result)
+                        );
+                        view.webview().CallDevToolsProtocolMethod(
+                            w!("Input.dispatchMouseEvent"), &HSTRING::from(data.to_string()), &handler
+                        ).unwrap();
+                    }
+                }
+            }
+            Event::UserEvent(Action::Menu(id)) if id == "settings" => clicked = true,
+            _ => ()
+        }
+        *flow = if clicked || Instant::now() >= end {
+            ControlFlow::Exit
+        } else {
+            ControlFlow::WaitUntil(due)
+        };
+    });
+    drop(view);
+    drop(context);
+    for _ in 0..20 {
+        if std::fs::remove_dir_all(&dir).is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(clicked, "the native settings action was not received");
+    Ok(())
+}

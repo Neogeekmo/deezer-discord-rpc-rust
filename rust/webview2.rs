@@ -4,7 +4,8 @@ use std::rc::Rc;
 use tao::event_loop::EventLoopProxy;
 use webview2_com::{
     LaunchingExternalUriSchemeEventHandler, Microsoft::Web::WebView2::Win32::*,
-    NavigationCompletedEventHandler, WebResourceRequestedEventHandler, take_pwstr,
+    NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
+    WebResourceRequestedEventHandler, take_pwstr,
 };
 use windows::core::{BOOL, Interface, PWSTR, w};
 use wry::{WebView, WebViewExtWindows};
@@ -69,6 +70,33 @@ pub fn restrict(
                     let denied =
                         env.CreateWebResourceResponse(None, 403, w!("Forbidden"), w!(""))?;
                     args.SetResponse(&denied)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // A denied, user-initiated popup with one exact destination is the only
+        // signal accepted from the player. No generic commands or URL opening.
+        let proxy = events.clone();
+        core.add_NewWindowRequested(
+            &NewWindowRequestedEventHandler::create(Box::new(move |sender, args| {
+                let (Some(sender), Some(args)) = (sender, args) else {
+                    return Ok(());
+                };
+                args.SetHandled(true)?;
+                let mut user = BOOL::default();
+                args.IsUserInitiated(&mut user)?;
+                if !user.as_bool() {
+                    return Ok(());
+                }
+                let mut uri = PWSTR::null();
+                args.Uri(&mut uri)?;
+                if take_pwstr(uri) == "https://settings.invalid/deezer-discord-rpc" {
+                    let mut source = PWSTR::null();
+                    sender.Source(&mut source)?;
+                    if crate::policy::player(&take_pwstr(source)) {
+                        let _ = proxy.send_event(Action::Menu("settings".into()));
+                    }
                 }
                 Ok(())
             })),

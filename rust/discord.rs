@@ -19,7 +19,7 @@ mod tests;
 #[cfg(windows)]
 mod windows_peer;
 
-const CLIENT_ID: &str = "1258131430928547880";
+const CLIENT_ID: &str = "1581376957491192002";
 const MAX_FRAME: usize = 64 * 1024;
 const DEADLINE: Duration = Duration::from_secs(3);
 const MAX_AGE: Duration = Duration::from_secs(6);

@@ -28,6 +28,10 @@ pub enum Tooltip {
 #[derive(Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
+    pub language: String,
+    pub auto_update: bool,
+    // An existing file without a sharing preference stays private.
+    #[serde(default)]
     pub share: bool,
     pub block_trackers: bool,
     pub quit_on_close: bool,
@@ -43,10 +47,12 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            share: false,
+            language: String::new(),
+            auto_update: true,
+            share: true,
             block_trackers: true,
             quit_on_close: false,
-            display: Display::Deezer,
+            display: Display::default(),
             tooltip: Tooltip::Name,
             presence: Presence::default(),
             restore: false,
@@ -81,12 +87,21 @@ impl Settings {
             && let Ok(mut settings) = serde_json::from_slice::<Self>(&bytes)
             && settings.presence.valid()
         {
+            if !crate::i18n::valid(&settings.language) {
+                settings.language.clear();
+            }
             settings.last.validate(settings.restore);
             return Ok(settings);
         }
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         fs::rename(path, path.with_extension(format!("invalid-{stamp}")))?;
-        Ok(Self::default())
+        // A restart before the next save must not look like a first launch.
+        let recovered = Self {
+            share: false,
+            ..Self::default()
+        };
+        File::create_new(path)?.write_all(&serde_json::to_vec_pretty(&recovered)?)?;
+        Ok(recovered)
     }
 }
 
@@ -99,7 +114,7 @@ pub struct Profile {
 impl Profile {
     pub fn open() -> Result<Self> {
         let dirs = ProjectDirs::from("io", "", "DeezerDiscordRPC-Rust")
-            .ok_or("Dossier utilisateur introuvable")?;
+            .ok_or(crate::i18n::t("unavailable"))?;
         Self::at(dirs.data_local_dir())
     }
 
@@ -119,10 +134,7 @@ impl Profile {
         match lock.try_lock() {
             Ok(()) => (),
             Err(TryLockError::WouldBlock) => {
-                return Err(
-                    "Application déjà ouverte. Utilisez son icône dans la zone de notification."
-                        .into(),
-                );
+                return Err(crate::i18n::t("running").into());
             }
             Err(TryLockError::Error(e)) => return Err(e.into()),
         }
@@ -140,7 +152,7 @@ impl Profile {
     pub fn save(&self) -> Result<()> {
         let data = serde_json::to_vec_pretty(&self.settings)?;
         if data.len() > 8192 {
-            return Err("Préférences trop longues".into());
+            return Err(crate::i18n::t("failed").into());
         }
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let tmp = self.dir.join(format!("settings-{stamp}.tmp"));
@@ -222,21 +234,35 @@ mod tests {
     }
 
     #[test]
-    fn exclusive_profile_recovers_corruption_without_enabling_sharing() -> Result<()> {
+    fn new_profile_shares_title_then_artist_and_remembers_opt_out() -> Result<()> {
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let dir = std::env::temp_dir().join(format!("deezer-test-{stamp}"));
         let mut profile = Profile::at(&dir)?;
         assert!(Profile::at(&dir).is_err());
-        assert!(!profile.settings.share && profile.settings.block_trackers);
-        profile.settings.share = true;
+        let settings = &profile.settings;
+        assert!(settings.share && settings.block_trackers);
+        let activity =
+            crate::player::Track::example().activity(settings.display, &settings.presence, 1000);
+        assert_eq!(activity.payload()["name"], "Nuit claire - Lou Rivage");
+        profile.settings.share = false;
+        profile.settings.display = Display::Deezer;
         profile.save()?;
         profile.settings.resize(900, 600);
         profile.save()?;
         drop(profile);
         let reopened = Profile::at(&dir)?;
-        assert!(reopened.settings.share);
+        assert!(!reopened.settings.share && reopened.settings.display == Display::Deezer);
         assert_eq!(reopened.settings.size(), (900, 600));
         drop(reopened);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn recovered_profile_stays_private_across_restarts() -> Result<()> {
+        let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        let dir = std::env::temp_dir().join(format!("deezer-recovery-test-{stamp}"));
+        fs::create_dir(&dir)?;
         fs::write(dir.join("settings.json"), b"{invalid")?;
         let recovered = Profile::at(&dir)?;
         assert!(!recovered.settings.share);
@@ -246,6 +272,7 @@ mod tests {
                 .any(|e| e.file_name().to_string_lossy().contains("invalid-"))
         );
         drop(recovered);
+        assert!(!Profile::at(&dir)?.settings.share);
         fs::remove_dir_all(dir)?;
         Ok(())
     }

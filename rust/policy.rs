@@ -37,7 +37,7 @@ pub fn player(raw: &str) -> bool {
 #[cfg(any(windows, test))]
 pub fn block_reason(raw: &str, trackers: bool) -> Option<(String, crate::privacy::Reason)> {
     use crate::privacy::Reason;
-    let unknown = || Some(("Adresse masquée".into(), Reason::Security));
+    let unknown = || Some((String::new(), Reason::Security));
     const TRACKERS: &[&str] = &[
         "doubleclick.net",
         "google-analytics.com",
