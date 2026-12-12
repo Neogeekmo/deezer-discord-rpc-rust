@@ -8,7 +8,7 @@ fn deezer_login_page() -> Result<()> {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2Controller4, ICoreWebView2Settings4,
     };
-    use windows::core::Interface;
+    use webview2_windows::core::{BOOL, Interface};
     use wry::WebViewExtWindows;
 
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
@@ -30,7 +30,7 @@ fn deezer_login_page() -> Result<()> {
     // write to initialized, local BOOLs only.
     unsafe {
         let settings = view.webview().Settings()?;
-        let mut enabled = windows::core::BOOL::default();
+        let mut enabled = BOOL::default();
         settings.IsWebMessageEnabled(&mut enabled)?;
         assert!(!enabled.as_bool());
         settings.AreHostObjectsAllowed(&mut enabled)?;
@@ -153,7 +153,7 @@ fn settings_button_click() -> Result<()> {
     use webview2_com::{
         CallDevToolsProtocolMethodCompletedHandler, WebResourceRequestedEventHandler,
     };
-    use windows::{
+    use webview2_windows::{
         Win32::UI::Shell::SHCreateMemStream,
         core::{HSTRING, w},
     };

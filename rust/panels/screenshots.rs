@@ -8,7 +8,7 @@ use tao::{
     platform::{run_return::EventLoopExtRunReturn, windows::EventLoopBuilderExtWindows},
 };
 use webview2_com::{CapturePreviewCompletedHandler, Microsoft::Web::WebView2::Win32::*};
-use windows::{
+use webview2_windows::{
     Win32::{
         System::Com::{STGM_CREATE, STGM_SHARE_EXCLUSIVE, STGM_WRITE},
         UI::Shell::SHCreateStreamOnFileEx,

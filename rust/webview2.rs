@@ -7,12 +7,12 @@ use webview2_com::{
     NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
     WebResourceRequestedEventHandler, take_pwstr,
 };
-use windows::core::{BOOL, Interface, PWSTR, w};
+use webview2_windows::core::{BOOL, Interface, PWSTR, Result, w};
 use wry::{WebView, WebViewExtWindows};
 
 use crate::{app::Action, privacy::Journal};
 
-pub fn harden(view: &WebView) -> windows::core::Result<()> {
+pub fn harden(view: &WebView) -> Result<()> {
     let core = view.webview();
     // SAFETY: Wry owns these COM objects on the UI thread. Callbacks run on the
     // same apartment, own their captured values and never retain borrowed COM data.
@@ -46,7 +46,7 @@ pub fn restrict(
     view: &WebView,
     journal: Rc<Journal>,
     events: EventLoopProxy<Action>,
-) -> windows::core::Result<()> {
+) -> Result<()> {
     harden(view)?;
     let core = view.webview();
     let env = view.environment();
