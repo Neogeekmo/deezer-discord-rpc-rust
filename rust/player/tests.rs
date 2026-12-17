@@ -13,6 +13,21 @@ fn parse(data: &Value) -> Activity {
 }
 
 #[test]
+fn mini_seek_is_bound_to_the_current_timed_song() {
+    let mut t = Track::read(&track().to_string()).unwrap();
+    assert!(t.seek("42", 0).is_some());
+    assert!(t.seek("42", 120).unwrap().contains("119/d"));
+    assert!(t.seek("42", 121).is_none());
+    assert!(t.seek("43", 20).is_none());
+    assert!(t.seek("42\");", 20).is_none());
+    t.kind = Kind::Episode;
+    assert!(t.seek("42", 20).is_none());
+    t.kind = Kind::Song;
+    t.position_ms = None;
+    assert!(t.seek("42", 20).is_none());
+}
+
+#[test]
 fn templates_are_single_pass_and_optional_fields_are_omitted() {
     let mut raw = track();
     raw["title"] = json!("{album}");

@@ -2,6 +2,8 @@
   "settings": "設定",
   "show": "Deezerを表示",
   "mini": "ミニプレーヤー",
+  "minimize": "最小化",
+  "closeWindow": "閉じる",
   "lyrics": "同期歌詞",
   "pause": "共有を一時停止",
   "resume": "共有を再開",

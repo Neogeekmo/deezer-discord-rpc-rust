@@ -216,6 +216,19 @@ impl Track {
         Some((self.song_id()?, self.position_ms? / 1000))
     }
 
+    pub fn seek(&self, requested: &str, seconds: u64) -> Option<String> {
+        let (id, _) = self.bookmark()?;
+        let duration = self.duration?;
+        if requested != id.to_string() || seconds > duration {
+            return None;
+        }
+        Some(crate::session::seek_script(
+            id,
+            seconds.min(duration - 1),
+            0,
+        ))
+    }
+
     pub fn song_id(&self) -> Option<u64> {
         if self.kind != Kind::Song {
             return None;

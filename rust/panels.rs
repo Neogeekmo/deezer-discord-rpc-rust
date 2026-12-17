@@ -35,7 +35,7 @@ impl Kind {
     fn info(self) -> (&'static str, &'static str, u32, u32, u32, u32) {
         match self {
             Self::Settings => ("settings", t("settings"), 990, 740, 620, 470),
-            Self::Mini => ("mini", t("mini"), 390, 142, 325, 125),
+            Self::Mini => ("mini", t("mini"), 332, 114, 332, 114),
             Self::Lyrics => ("lyrics", t("lyrics"), 520, 390, 340, 260),
         }
     }
@@ -46,11 +46,18 @@ impl Kind {
         } else {
             "'none'"
         };
+        let (mini_style, mini_script) = if self == Self::Mini {
+            (include_str!("ui/mini.css"), include_str!("ui/mini.js"))
+        } else {
+            ("", "")
+        };
         include_str!("ui/index.html")
             .replace("__MODE__", self.info().0)
             .replace("__CONNECT__", network)
             .replace("/*__STYLE__*/", include_str!("ui/style.css"))
+            .replace("/*__MINI_STYLE__*/", mini_style)
             .replace("/*__CODE__*/", include_str!("ui/ui.js"))
+            .replace("/*__MINI__*/", mini_script)
             .replace("/*__LYRICS__*/", include_str!("ui/lyrics.js"))
             .replace(
                 "/*__LANG__*/null",
@@ -113,6 +120,13 @@ pub enum Message {
     Clear,
     Resume,
     Control(String),
+    Drag,
+    Minimize,
+    Close,
+    Seek {
+        id: String,
+        seconds: u64,
+    },
     Lyrics {
         id: String,
         version: u32,
@@ -130,6 +144,7 @@ impl Message {
         let settings = kind == Kind::Settings;
         let allowed = match &m {
             Self::Ready => true,
+            Self::Drag | Self::Minimize | Self::Close | Self::Seek { .. } => kind == Kind::Mini,
             Self::Lyrics { .. } | Self::LyricsOptions(_) => kind == Kind::Lyrics,
             Self::Tab(tab) => settings && matches!(tab.as_str(), "presence" | "privacy" | "app"),
             Self::Preview(e) | Self::Save(e) => {
@@ -162,6 +177,12 @@ pub struct Panel {
 impl Panel {
     pub fn id(&self) -> WindowId {
         self.window.id()
+    }
+    pub fn drag(&self) {
+        let _ = self.window.drag_window();
+    }
+    pub fn minimize(&self) {
+        self.window.set_minimized(true);
     }
     pub fn send(&self, topic: &str, data: &Value) {
         if self.ready {
@@ -219,18 +240,30 @@ impl Panels {
             return Ok(());
         }
         let (_, title, w, h, minw, minh) = kind.info();
-        let window = WindowBuilder::new()
+        let mini = kind == Kind::Mini;
+        let builder = WindowBuilder::new()
             .with_title(format!("Deezer · {title}"))
             .with_visible(false)
             .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(LogicalSize::new(minw, minh))
             .with_always_on_top(kind != Kind::Settings)
-            .build(target)?;
+            .with_decorations(!mini)
+            .with_resizable(!mini)
+            .with_maximizable(!mini)
+            .with_transparent(mini);
+        #[cfg(windows)]
+        let builder = {
+            use tao::platform::windows::WindowBuilderExtWindows;
+            // The mini player draws its own rounded shadow inside the transparent WebView.
+            builder.with_undecorated_shadow(!mini)
+        };
+        let window = builder.build(target)?;
         let id = window.id();
         let initial = std::cell::Cell::new(true);
         let builder = WebViewBuilder::new_with_web_context(&mut self.context)
             .with_html(kind.html())
             .with_background_color((0, 0, 0, 255))
+            .with_transparent(mini)
             .with_devtools(false)
             .with_clipboard(false)
             .with_navigation_handler(move |url| {

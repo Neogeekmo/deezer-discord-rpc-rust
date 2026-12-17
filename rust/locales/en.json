@@ -2,6 +2,8 @@
   "settings": "Settings",
   "show": "Show Deezer",
   "mini": "Mini player",
+  "minimize": "Minimize",
+  "closeWindow": "Close",
   "lyrics": "Synced lyrics",
   "pause": "Pause sharing",
   "resume": "Resume sharing",

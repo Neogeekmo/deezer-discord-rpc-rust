@@ -175,6 +175,7 @@ if (mode === "settings") {
 }
 
 let song, identity, sampled;
+/*__MINI__*/
 function position() {
   if (song?.position == null) return 0;
   const extrapolate = song.playing ? Math.min(performance.now()-sampled,3500) : 0;
@@ -188,10 +189,7 @@ function now(data) {
   identity = key;
   sampled = performance.now();
   if (mode === "mini") {
-    text("miniTitle",song?.title || t("idle"));
-    text("miniArtist",song ? song.artist : t("start"));
-    artwork("miniArt",song?.cover);
-    $("playIcon").setAttribute("href",song?.playing ? "#pause" : "#play");
+    updateMini(changed);
   } else if (mode === "lyrics") {
     updateLyrics(changed);
   }
@@ -199,9 +197,7 @@ function now(data) {
 }
 function tick() {
   if (mode === "mini") {
-    const elapsed = position()/1000;
-    $("position").value = song?.duration ? elapsed/song.duration : 0;
-    text("time",song?.duration ? time(elapsed) : "");
+    tickMini();
   } else if (lines.length) sync();
   clearTimeout(timer);
   if (song?.playing && song.position != null && (mode === "mini" || lines.length) && !document.hidden)
@@ -215,7 +211,7 @@ window.receive = (topic,data) => {
   switch (topic) {
     case "locale":
       translate(data);
-      if (mode === "mini") now(song);
+      if (mode === "mini") updateMini(false);
       if (mode === "lyrics") refreshLyricsLabels();
       break;
     case "lyricsOptions":
@@ -268,4 +264,5 @@ window.receive = (topic,data) => {
   }
 };
 translate(locale);
+if (mode === "mini") updateMini(false);
 post("ready");

@@ -38,7 +38,9 @@ If your profile stays blank, check that sharing is on in both apps and that they
 | Mini player | Synced lyrics |
 | --- | --- |
 | ![Mini player showing the album art and playback controls for To the Hellfire](docs/screenshots/mini.png) | ![Synced lyrics for To the Hellfire with timing controls](docs/screenshots/lyrics.png) |
-| Keep playback controls above other windows. Use the microphone to open lyrics or the arrow to return to Deezer. | Open a UTF-8 `.lrc` file up to 256 KiB and adjust timing in half-second steps. Changing tracks clears the file. |
+| Drag the cover or title to move the floating player. Use the microphone to open lyrics or the arrow to return to Deezer. | Open a UTF-8 `.lrc` file up to 256 KiB and adjust timing in half-second steps. Changing tracks clears the file. |
+
+Hover over the mini player or press **Tab** to reveal the window controls. **Esc** closes just the mini player. Drag the progress bar or focus it and use the arrow keys to seek within a song. For live streams, the player hides the timeline.
 
 Right-click the tray icon to open either window. The lyrics window looks up the current song on Deezer as soon as it has a track ID. **Karaoke** highlights words as you listen. When only line timings are available, the app estimates word timing. Turn Karaoke off for a static highlight on the current line. Lyrics without timestamps appear as scrollable text.
 

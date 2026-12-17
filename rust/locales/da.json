@@ -2,6 +2,8 @@
   "settings": "Indstillinger",
   "show": "Vis Deezer",
   "mini": "Miniafspiller",
+  "minimize": "Minimer",
+  "closeWindow": "Luk",
   "lyrics": "Synkroniserede sangtekster",
   "pause": "Sæt deling på pause",
   "resume": "Genoptag deling",

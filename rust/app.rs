@@ -455,11 +455,31 @@ impl App<'_> {
             .reply(if saved { t("saved") } else { t("failed") });
     }
 
+    fn close_panel(&mut self, id: WindowId) {
+        self.panels.close(id);
+        if !self.watching() {
+            self.poll.pending = None;
+            self.current = None;
+        }
+    }
+
     fn panel(&mut self, id: WindowId, msg: Message, target: &EventLoopWindowTarget<Action>) {
         let Some(panel) = self.panels.find(id) else {
             return;
         };
         match msg {
+            Message::Drag => panel.drag(),
+            Message::Minimize => panel.minimize(),
+            Message::Close => self.close_panel(id),
+            Message::Seek { id, seconds } => {
+                if self.player_page()
+                    && let Some(track) = &self.current
+                    && let Some(script) = track.seek(&id, seconds)
+                {
+                    let _ = self.view.evaluate_script(&script);
+                    self.next_poll = Instant::now() + Duration::from_millis(250);
+                }
+            }
             Message::Ready => {
                 panel.ready = true;
                 if panel.kind == Kind::Settings {
@@ -759,11 +779,7 @@ pub fn run() -> Result<Option<Installer>> {
                 event: WindowEvent::CloseRequested,
                 ..
             } if window_id != window.id() => {
-                app.panels.close(window_id);
-                if !app.watching() {
-                    app.poll.pending = None;
-                    app.current = None;
-                }
+                app.close_panel(window_id);
                 false
             }
             Event::WindowEvent {

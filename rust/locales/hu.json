@@ -2,6 +2,8 @@
   "settings": "Beállítások",
   "show": "Deezer megjelenítése",
   "mini": "Minilejátszó",
+  "minimize": "Kis méret",
+  "closeWindow": "Bezárás",
   "lyrics": "Szinkronizált dalszöveg",
   "pause": "Megosztás szüneteltetése",
   "resume": "Megosztás folytatása",

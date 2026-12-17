@@ -28,7 +28,7 @@ p,small,label{color:var(--dim);font-size:13px}
 p{margin:9px 0;line-height:1.5}
 small{display:block;font-weight:400}
 label{display:block;margin-top:12px}
-header,footer,.between,.row,.listening,.track,.timeline,.controls,#remoteLabel{display:flex;align-items:center;gap:12px}
+header,footer,.between,.row,.listening,.track,#remoteLabel{display:flex;align-items:center;gap:12px}
 header,footer{padding:0 4.4%;flex:none}
 header{height:68px;border-bottom:1px solid var(--line);gap:30px}
 header svg{color:var(--accent);width:26px;height:26px}
@@ -82,19 +82,7 @@ progress::-webkit-progress-value{background:var(--accent);border-radius:4px}
 .logRow{display:grid;grid-template-columns:85px 1fr 100px;gap:16px;padding:12px;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .log>.logRow{background:#181818;border-radius:8px 8px 0 0;color:var(--dim)}
 #empty{text-align:center;padding:40px}
-html[data-mode=mini] #mini{display:flex!important;align-items:center;justify-content:center;height:100dvh;padding:12px 16px;gap:16px}
-#miniArt{width:min(30vw,80vh)}
-#miniArt svg{width:34%;height:34%}
-.miniBody{flex:1;min-width:0}
-#miniTitle,#miniArtist,#lyricTitle{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-#miniTitle{font-size:16px}
-.timeline{height:23px}
-.timeline progress{min-width:0}
-.controls{margin-top:4px;gap:4px}
-.controls button{width:34px;height:34px;min-height:34px;display:grid;place-items:center;background:transparent;padding:0}
-.controls .primary{background:#fff}
-.controls button:nth-child(4){margin-inline-start:auto}
-.flip{transform:scaleX(-1)}
+#lyricTitle{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 #lyrics{padding:14px 20px 12px;gap:8px;overflow:auto;background:linear-gradient(180deg,#1d1825,#101014 80%)}
 #lyrics button{font-size:13px;min-height:30px;padding:0 13px;flex-shrink:0;background:#ffffff10}
 #lyrics button:hover:enabled{background:#ffffff20}

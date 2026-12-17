@@ -18,6 +18,27 @@ fn only_settings_can_change_windows_or_privacy() {
 }
 
 #[test]
+fn mini_window_actions_and_seeking_are_local_to_the_mini_player() {
+    for msg in [
+        r#"{"action":"drag"}"#,
+        r#"{"action":"minimize"}"#,
+        r#"{"action":"close"}"#,
+        r#"{"action":"seek","value":{"id":"42","seconds":18}}"#,
+    ] {
+        assert!(Message::decode(Kind::Mini, msg).is_some());
+        assert!(Message::decode(Kind::Settings, msg).is_none());
+        assert!(Message::decode(Kind::Lyrics, msg).is_none());
+    }
+    for msg in [
+        r#"{"action":"seek","value":{"id":"42","seconds":-1}}"#,
+        r#"{"action":"seek","value":{"id":"42","seconds":"0;foo()"}}"#,
+        r#"{"action":"control","value":"quit"}"#,
+    ] {
+        assert!(Message::decode(Kind::Mini, msg).is_none());
+    }
+}
+
+#[test]
 fn only_lyrics_can_request_a_lookup_or_save_its_options() {
     for msg in [
         r#"{"action":"lyrics","value":{"id":"42","version":1,"start":true}}"#,
@@ -94,7 +115,7 @@ fn check_panels(lyrics: &str) -> Result<()> {
                     }
                     Kind::Mini => {
                         panel.send("now", &track.local());
-                        (2, MINI)
+                        (2, include_str!("mini.test.js"))
                     }
                     Kind::Lyrics => {
                         panel.send("now", &track.local());
@@ -131,13 +152,17 @@ fn check_panels(lyrics: &str) -> Result<()> {
                 ).unwrap();
             }
             Event::UserEvent(Action::Panel(_, Message::Control(s))) if s == "install" => done |= 32,
+            Event::UserEvent(Action::Panel(_, Message::Seek { id, seconds })) => {
+                assert_eq!((id.as_str(), seconds), ("1", 132));
+                done |= 64;
+            }
             Event::UserEvent(Action::Sample(bit, result)) => {
                 eprintln!("Panel {bit}: {result}");
                 if result == "true" { done |= bit; }
             }
             _ => ()
         }
-        if done == 63 || Instant::now() >= end { *flow = ControlFlow::Exit; }
+        if done == 127 || Instant::now() >= end { *flow = ControlFlow::Exit; }
     });
     drop(panels);
     for _ in 0..20 {
@@ -147,8 +172,8 @@ fn check_panels(lyrics: &str) -> Result<()> {
         std::thread::sleep(Duration::from_millis(100));
     }
     assert_eq!(
-        done, 63,
-        "Settings + mini + lyrics + validated save + lyrics checks + update request"
+        done, 127,
+        "Settings + mini + lyrics + validated save + lyrics checks + update request + seek"
     );
     Ok(())
 }
@@ -183,7 +208,3 @@ const SETTINGS: &str = r#"(() => {
     return $("line1").textContent==="Nuit claire" && $("line3").textContent==="Les heures bleues" &&
         $("rows").textContent.includes("test.invalid");
 })()"#;
-
-#[cfg(windows)]
-const MINI: &str = r##"$("miniTitle").textContent==="Nuit claire" &&
-    $("position").value>0.38 && $("playIcon").getAttribute("href")==="#pause""##;

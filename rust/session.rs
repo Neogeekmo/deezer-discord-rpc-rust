@@ -64,16 +64,20 @@ impl Resume {
         if self.id != Some(id) || self.position < 5 || pos > 3 {
             return None;
         }
-        let at = self.position;
-        Some(format!(
-            r#"(() => {{
-            if(location.origin!=="https://www.deezer.com" || typeof dzPlayer==="undefined" ||
-               String(dzPlayer.getSongId())!=="{id}") return;
-            const d=dzPlayer.getDuration();
-            if(Number.isFinite(d) && {at}<d-2) dzPlayer.control?.seek?.({at}/d);
-        }})()"#
-        ))
+        Some(seek_script(id, self.position, 2))
     }
+}
+
+// Playback can advance to another song between the last sample and this command.
+pub fn seek_script(id: u64, at: u64, end_margin: u64) -> String {
+    format!(
+        r#"(() => {{
+        if(location.origin!=="https://www.deezer.com" || typeof dzPlayer==="undefined" ||
+           String(dzPlayer.getSongId())!=="{id}") return;
+        const d=dzPlayer.getDuration();
+        if(Number.isFinite(d) && {at}<d-{end_margin}) dzPlayer.control?.seek?.({at}/d);
+    }})()"#
+    )
 }
 
 #[cfg(test)]

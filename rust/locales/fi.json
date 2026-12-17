@@ -2,6 +2,8 @@
   "settings": "Asetukset",
   "show": "Näytä Deezer",
   "mini": "Minisoitin",
+  "minimize": "Pienennä",
+  "closeWindow": "Sulje",
   "lyrics": "Tahdistetut sanat",
   "pause": "Keskeytä jakaminen",
   "resume": "Jatka jakamista",

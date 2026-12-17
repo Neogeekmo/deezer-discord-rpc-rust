@@ -1,0 +1,202 @@
+/* The window, including the space for the shadow, is transparent. */
+html, body { background: transparent; }
+body {
+  height: 100dvh;
+  padding: 5px 6px 7px;
+  user-select: none;
+  font-family: "Segoe UI Variable", system-ui, sans-serif;
+}
+#mini {
+  position: relative;
+  isolation: isolate;
+  display: flex !important;
+  align-items: center;
+  gap: 13px;
+  height: 100%;
+  padding: 10px;
+  padding-inline-end: 16px;
+  overflow: hidden;
+  border-radius: 17px;
+  cursor: grab;
+  color: white;
+  background: rgb(12 13 20 / 62%);
+  backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: 0 3px 6px #0004, 0 1px 2px #0003;
+}
+#mini:active { cursor: grabbing; }
+#ambient {
+  position: absolute;
+  z-index: -2;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  object-fit: cover;
+  filter: blur(24px) saturate(180%) brightness(.65);
+  opacity: .4;
+  pointer-events: none;
+}
+#mini::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(75% 100% at 8% -18%, #ffffff40, transparent 70%),
+    radial-gradient(60% 100% at 98% 118%, #def0ff20, transparent 75%),
+    linear-gradient(170deg, #ffffff12, transparent 50%, #08091226);
+}
+#miniArt, .miniInfo { app-region: drag; }
+.windowTools { app-region: no-drag; }
+#miniArt {
+  position: relative;
+  width: auto;
+  height: 100%;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #ffffff25, #ffffff08);
+  color: #fffd;
+  box-shadow: 0 3px 9px #0004, 0 1px 2px #0003;
+}
+#miniArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #ffffff24, transparent 48%);
+}
+#miniArt svg { width: 36%; height: 36%; }
+@media (prefers-reduced-motion: no-preference) {
+  #miniArt img, #ambient { animation: reveal .25s ease-out; }
+  @keyframes reveal { from { opacity: 0; } }
+}
+.miniBody {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  text-shadow: 0 1px 3px #0006;
+}
+.miniInfo { padding-inline-end: 46px; }
+.miniInfo > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: match-parent;
+}
+#miniTitle { font-size: .9375rem; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
+#miniArtist { font-size: .78125rem; font-weight: 450; color: #ffffffda; line-height: 1.28; }
+#miniArtist:empty { display: none; }
+#mini.idle #miniArtist {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  text-wrap: balance;
+}
+#mini.idle .meter { display: none; }
+#mini.idle .windowTools { top: 0; }
+.meter, .windowTools {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: -6px;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  transition: opacity .16s ease, transform .2s ease-out;
+}
+.meter { inset-inline-end: 2px; gap: 2px; color: #fffe; pointer-events: none; }
+.meter i { width: 2.5px; height: 8px; background: currentColor; border-radius: 2px; }
+.playing .meter i { animation: level .54s ease-in-out infinite alternate; }
+.meter i:nth-child(2) { height: 16px; animation-delay: -.3s; animation-duration: .42s; }
+.meter i:nth-child(3) { height: 20px; animation-delay: -.6s; animation-duration: .63s; }
+.meter i:nth-child(4) { height: 13px; animation-delay: -.24s; animation-duration: .48s; }
+.meter i:last-child { animation-delay: -.83s; }
+@keyframes level { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+@media (hover: hover) {
+  #mini:not(:hover):not(:has(:focus-visible)) .windowTools { opacity: 0; pointer-events: none; transform: scale(.94); }
+  #mini:is(:hover, :has(:focus-visible)) .meter { opacity: 0; transform: scale(.92); }
+}
+@media (hover: none) { .meter { display: none; } }
+
+#timeline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 18px;
+  margin-bottom: 1px;
+  font-size: .65625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #ffffffde;
+}
+#position {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+#position:disabled { opacity: 1; cursor: grab; }
+#position::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 5px;
+  background: linear-gradient(to right, white var(--played, 0%), #ffffff40 0);
+  transition: height .12s ease;
+}
+#position::-webkit-slider-thumb {
+  appearance: none;
+  width: 0;
+  height: 100%;
+}
+#position:enabled:is(:hover, :active, :focus-visible)::-webkit-slider-runnable-track { height: 7px; }
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -7px;
+}
+#timeline[hidden] + .controls { margin-top: 8px; }
+#mini.idle .controls { margin-top: 5px; }
+#mini button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 0;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  transition: background-color .14s, transform .2s cubic-bezier(.18,.85,.32,1);
+}
+#mini button:hover { background-color: #ffffff21; }
+#mini button:active { transform: scale(.9); background-color: #ffffff35; transition-duration: 55ms; }
+#mini :focus-visible { outline-offset: 0; }
+#mini button svg { filter: drop-shadow(0 1px 1px #0003); stroke-linecap: round; stroke-linejoin: round; }
+#mini .windowTools button { width: 26px; height: 26px; color: #fffd; }
+#mini .windowTools svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.6; }
+#mini #miniClose:hover { background-color: #d83a46; color: white; }
+.controls button:is(:first-child, :last-child) svg { width: 17px; height: 17px; color: #fffd; }
+.flip { transform: scaleX(-1); }
+#mini [data-cmd=play] {
+  background: linear-gradient(145deg, #ffffff59, #ffffff12);
+  box-shadow: 0 2px 4px #0002;
+}
+#mini [data-cmd=play] svg { width: 19px; height: 19px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #mini .meter i { animation: none; }
+  #mini .meter, #mini .windowTools, #mini button:active { transform: none !important; }
+  #position::-webkit-slider-runnable-track { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  #mini { background: #191a20; backdrop-filter: none; }
+  #ambient, #mini::before { display: none; }
+  #miniArtist, #timeline { color: inherit; }
+  #mini [data-cmd=play] { background: white; color: #191a20; }
+}
+@media (forced-colors: active) {
+  #position { appearance: auto; }
+  #position::-webkit-slider-thumb { appearance: auto; width: auto; }
+}
