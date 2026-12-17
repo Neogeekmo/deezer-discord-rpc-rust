@@ -181,7 +181,8 @@ function position() {
   return Math.min(song.position + extrapolate, song.duration * 1000);
 }
 function now(data) {
-  const key = data && JSON.stringify([data.id,data.title,data.artist,data.album,data.duration,data.position != null]);
+  // The playback clock and album can be missing or change during buffering.
+  const key = data?.song ? data.id : data && JSON.stringify([data.id,data.title,data.artist]);
   const changed = key !== identity;
   song = data;
   identity = key;
@@ -192,12 +193,7 @@ function now(data) {
     artwork("miniArt",song?.cover);
     $("playIcon").setAttribute("href",song?.playing ? "#pause" : "#play");
   } else if (mode === "lyrics") {
-    text("lyricTitle", song ? [song.title,song.artist].filter(Boolean).join(" · ") : t("lyrics"));
-    $("openFile").disabled = song?.position == null;
-    if (changed) {
-      resetLines();
-      lookup();
-    }
+    updateLyrics(changed);
   }
   tick();
 }
@@ -209,128 +205,10 @@ function tick() {
   } else if (lines.length) sync();
   clearTimeout(timer);
   if (song?.playing && song.position != null && (mode === "mini" || lines.length) && !document.hidden)
-    timer = setTimeout(tick,mode === "mini" ? 500 : 160);
+    timer = setTimeout(tick,mode === "mini" ? 500 : karaoke() ? 50 : 160);
 }
 
-// Keep at most one lyric source in memory. All offsets are milliseconds.
-let lines = [], cursor = -2, offset = 0, request, generation = 0, source = "";
-function parseLrc(raw) {
-  const offset = Number(raw.match(/\[offset:\s*([+-]?\d{1,6})\]/i)?.[1] || 0);
-  const items = [];
-  const stamp = /\[(\d{1,4}):([0-5]\d)(?:[.:](\d{1,3}))?\]/g;
-  for (const row of raw.split(/\r?\n/)) {
-    const lyric = row.replace(stamp,"").trim().slice(0,512);
-    for (const m of row.matchAll(stamp)) {
-      const ms = (+m[1]*60 + +m[2])*1000 + Number((m[3] || "").padEnd(3,"0")) - offset;
-      items.push({ms,lyric});
-      if (items.length >= 5000) return [];
-    }
-  }
-  return items.some(line => line.lyric) ? items.sort((a,b) => a.ms - b.ms) : [];
-}
-function resetLines() {
-  generation++;
-  request?.abort();
-  request = null;
-  source = "";
-  lines = [];
-  offset = 0;
-  cursor = -2;
-  for (const id of ["before","line","after","message"]) text(id,"");
-  show("sync",false);
-}
-function sync() {
-  const timestamp = position() - offset;
-  let left = 0, right = lines.length;
-  while (left < right) {
-    const mid = (left + right) >> 1;
-    if (lines[mid].ms <= timestamp) left = mid + 1;
-    else right = mid;
-  }
-  const i = left - 1;
-  if (cursor === i) return;
-  cursor = i;
-  text("before",lines[i-1]?.lyric);
-  text("line",lines[i]?.lyric || "…");
-  text("after",lines[i+1]?.lyric);
-}
-function adjust(ms) {
-  offset = target(offset + ms,-30000,30000);
-  text("offset",source + "  ·  " + (offset>0?"+":"") + (offset/1000).toLocaleString(locale.code) + " s");
-  tick();
-}
-function loadLyrics(raw, label) {
-  lines = parseLrc(raw);
-  if (!lines.length) { text("message",t("notFound")); return; }
-  source = label;
-  text("message","");
-  show("sync",true);
-  adjust(0);
-}
-const limit = 256 * 1024;
-async function lookup() {
-  if (!song) return text("message",t("start"));
-  if (song.position == null) return text("message",t("unavailable"));
-  if (!$("remote").checked) return text("message",t("choose"));
-  if (!song.song || !song.artist || !song.duration || !song.album)
-    return text("message",t("choose"));
-  const version = generation;
-  const controller = new AbortController();
-  request = controller;
-  const timeout = setTimeout(() => controller.abort(),10000);
-  text("message",t("search"));
-  try {
-    const params = new URLSearchParams({track_name:song.title, artist_name:song.artist,
-      album_name:song.album, duration:String(song.duration)});
-    const response = await fetch("https://lrclib.net/api/get?" + params, {
-      credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal:controller.signal
-    });
-    if (version !== generation) return;
-    if (response.status === 404) return text("message",t("notFound"));
-    if (!response.ok || +response.headers.get("content-length") > limit) throw Error();
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let size = 0, raw = "";
-    for (;;) {
-      const {done,value} = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) { controller.abort(); throw Error(); }
-      raw += decoder.decode(value,{stream:true});
-    }
-    const result = JSON.parse(raw + decoder.decode());
-    if (version !== generation) return;
-    if (typeof result.syncedLyrics === "string" && result.syncedLyrics)
-      loadLyrics(result.syncedLyrics,"LRCLIB");
-    else text("message",t("notFound"));
-  } catch {
-    if (version === generation) text("message","LRCLIB · " + t("unavailable"));
-  } finally {
-    clearTimeout(timeout);
-    if (version === generation) request = null;
-  }
-}
-if (mode === "lyrics") {
-  $("earlier").onclick = () => adjust(-500);
-  $("later").onclick = () => adjust(500);
-  $("remote").onchange = () => {
-    if (source !== "LRC") { resetLines(); lookup(); }
-  };
-  $("openFile").onclick = () => $("file").click();
-  $("file").onchange = async () => {
-    const file = $("file").files[0];
-    $("file").value = "";
-    if (!file || !song) return;
-    resetLines();
-    const version = generation;
-    if (!/\.lrc$/i.test(file.name) || file.size > limit)
-      return text("message",t("fileError"));
-    try {
-      const raw = await file.text();
-      if (version === generation) loadLyrics(raw,"LRC");
-    } catch { if (version === generation) text("message",t("fileError")); }
-  };
-}
+/*__LYRICS__*/
 if (mode !== "settings") document.addEventListener("visibilitychange",tick);
 
 window.receive = (topic,data) => {
@@ -338,12 +216,13 @@ window.receive = (topic,data) => {
     case "locale":
       translate(data);
       if (mode === "mini") now(song);
-      if (mode === "lyrics") {
-        text("lyricTitle", song ? [song.title,song.artist].filter(Boolean).join(" · ") : t("lyrics"));
-        if (lines.length) {text("message",""); adjust(0);}
-        else if (song) text("message", t("choose"));
-      }
+      if (mode === "lyrics") refreshLyricsLabels();
       break;
+    case "lyricsOptions":
+      $("remote").checked = data.lrclib;
+      $("karaoke").setAttribute("aria-pressed",data.karaoke);
+      break;
+    case "lyrics": receiveLyrics(data); break;
     case "updates": {
       const preparing = data.status === "downloading";
       const ready = data.status === "ready";

@@ -17,10 +17,46 @@ fn only_settings_can_change_windows_or_privacy() {
     assert!(Message::decode(Kind::Settings, url).is_none());
 }
 
+#[test]
+fn only_lyrics_can_request_a_lookup_or_save_its_options() {
+    for msg in [
+        r#"{"action":"lyrics","value":{"id":"42","version":1,"start":true}}"#,
+        r#"{"action":"lyrics_options","value":{"karaoke":false,"lrclib":false}}"#,
+    ] {
+        assert!(Message::decode(Kind::Lyrics, msg).is_some());
+        assert!(Message::decode(Kind::Mini, msg).is_none());
+        assert!(Message::decode(Kind::Settings, msg).is_none());
+    }
+    let bad = r#"{"action":"lyrics_options","value":{"karaoke":true,"lrclib":true,"share":true}}"#;
+    assert!(Message::decode(Kind::Lyrics, bad).is_none());
+}
+
 #[cfg(windows)]
 #[test]
 #[ignore = "Opens three hidden local WebView2 windows using a temporary profile"]
 fn local_panels() -> Result<()> {
+    check_panels(include_str!("lyrics.test.js"))
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "Queries LRCLIB from a temporary WebView2 with the public README track"]
+fn online_lyrics() -> Result<()> {
+    check_panels(
+        r#"(() => {
+        now({id:"1378715952",song:true,title:"To the Hellfire",artist:"Lorna Shore",
+             album:"",duration:369,position:64000,playing:false});
+        receiveLyrics({id:song.id,version:generation,result:{}}).then(() => {
+            window.lyricsTestResult = source === "LRCLIB" && lines.length > 1 || statusKey;
+            post("control","show");
+        });
+        return true;
+    })()"#,
+    )
+}
+
+#[cfg(windows)]
+fn check_panels(lyrics: &str) -> Result<()> {
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
     use tao::{
         event::Event,
@@ -62,12 +98,15 @@ fn local_panels() -> Result<()> {
                     }
                     Kind::Lyrics => {
                         panel.send("now", &track.local());
-                        (4, LYRICS)
+                        (4, lyrics)
                     }
                 };
                 let send = proxy.clone();
                 let view = &panels.get(kind).unwrap().view;
-                view.evaluate_script_with_callback(js, move |s| {
+                let js = js.replace("__DEEZER__",include_str!("../deezer-lyrics.js"))
+                    .replace("__PLAYER__",crate::player::SCRIPT)
+                    .replace("__TRACK__","42").replace("__VERSION__","7");
+                view.evaluate_script_with_callback(&js, move |s| {
                     let _ = send.send_event(Action::Sample(bit, s));
                 }).unwrap();
             }
@@ -83,7 +122,14 @@ fn local_panels() -> Result<()> {
                     done |= 8;
                 }
             }
-            Event::UserEvent(Action::Panel(_, Message::Control(s))) if s == "show" => done |= 16,
+            Event::UserEvent(Action::Panel(id, Message::Control(s))) if s == "show" => {
+                let send = proxy.clone();
+                panels.find(id).unwrap().view.evaluate_script_with_callback(
+                    "window.lyricsTestResult", move |result| {
+                        let _ = send.send_event(Action::Sample(16, result));
+                    }
+                ).unwrap();
+            }
             Event::UserEvent(Action::Panel(_, Message::Control(s))) if s == "install" => done |= 32,
             Event::UserEvent(Action::Sample(bit, result)) => {
                 eprintln!("Panel {bit}: {result}");
@@ -102,7 +148,7 @@ fn local_panels() -> Result<()> {
     }
     assert_eq!(
         done, 63,
-        "Settings + mini + lyrics + validated save + file picker + update request"
+        "Settings + mini + lyrics + validated save + lyrics checks + update request"
     );
     Ok(())
 }
@@ -141,31 +187,3 @@ const SETTINGS: &str = r#"(() => {
 #[cfg(windows)]
 const MINI: &str = r##"$("miniTitle").textContent==="Nuit claire" &&
     $("position").value>0.38 && $("playIcon").getAttribute("href")==="#pause""##;
-
-#[cfg(windows)]
-const LYRICS: &str = r#"(() => {
-    if ($("remote").checked) return false;
-    loadLyrics("[offset:+500]\n[00:00][00:12.3]Un\n[01:27.45]<b>Deux</b>\n[01:30.00]Trois","LRC");
-    if ($("line").textContent!=="<b>Deux</b>" || $("line").children.length || lines.length !== 4) return false;
-    adjust(4000);
-    if ($("line").textContent !== "Un") return false;
-    const music = song;
-    now(null);
-    if (lines.length || $("line").textContent) return false;
-    now(music);
-    const list = new DataTransfer();
-    list.items.add(new File(["[00:00.00]Début\n[01:20.00]Suite"],"test.lrc"));
-    $("file").files = list.files;
-    $("file").onchange().then(async () => {
-        if ($("line").textContent !== "Suite") return;
-        resetLines();
-        window.fetch = async (url,opt) => {
-            if (!url.startsWith("https://lrclib.net/api/get?") || opt.credentials !== "omit") throw Error();
-            return new Response(JSON.stringify({syncedLyrics:"[00:00.00]Exemple"}));
-        };
-        $("remote").checked = true;
-        await lookup();
-        if ($("line").textContent === "Exemple") post("control","show");
-    });
-    return true;
-})()"#;

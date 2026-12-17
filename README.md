@@ -40,7 +40,9 @@ If your profile stays blank, check that sharing is on in both apps and that they
 | ![Mini player showing the album art and playback controls for To the Hellfire](docs/screenshots/mini.png) | ![Synced lyrics for To the Hellfire with timing controls](docs/screenshots/lyrics.png) |
 | Keep playback controls above other windows. Use the microphone to open lyrics or the arrow to return to Deezer. | Open a UTF-8 `.lrc` file up to 256 KiB and adjust timing in half-second steps. Changing tracks clears the file. |
 
-Right-click the tray icon to open either window. For online lyrics, turn on [LRCLIB](https://lrclib.net/docs). It receives the title, artist, album and duration of eligible tracks, even if you’ve hidden them on Discord. Closing the lyrics window turns lookup off.
+Right-click the tray icon to open either window. The lyrics window looks up the current song on Deezer as soon as it has a track ID. **Karaoke** highlights words as you listen. When only line timings are available, the app estimates word timing. Turn Karaoke off for a static highlight on the current line. Lyrics without timestamps appear as scrollable text.
+
+If Deezer has no synced lyrics or doesn't respond, the window automatically checks [LRCLIB](https://lrclib.net/docs). While the window is open, this sends the song title, artist and, when available, album and duration to LRCLIB, even for songs hidden on Discord. Uploads, podcasts and live radio are excluded. Turn off **LRCLIB** to use only Deezer and local files. The app remembers both switches. **Try again** repeats a failed search.
 
 ## Updates and uninstall
 

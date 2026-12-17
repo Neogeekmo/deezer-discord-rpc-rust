@@ -25,6 +25,13 @@ pub enum Tooltip {
     TitleArtist,
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LyricsOptions {
+    pub karaoke: bool,
+    pub lrclib: bool,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -38,6 +45,7 @@ pub struct Settings {
     pub display: Display,
     pub tooltip: Tooltip,
     pub presence: Presence,
+    pub lyrics: LyricsOptions,
     pub restore: bool,
     pub last: Resume,
     width: u32,
@@ -55,6 +63,10 @@ impl Default for Settings {
             display: Display::default(),
             tooltip: Tooltip::Name,
             presence: Presence::default(),
+            lyrics: LyricsOptions {
+                karaoke: true,
+                lrclib: true,
+            },
             restore: false,
             last: Resume::default(),
             width: 1200,
@@ -98,6 +110,10 @@ impl Settings {
         // A restart before the next save must not look like a first launch.
         let recovered = Self {
             share: false,
+            lyrics: LyricsOptions {
+                karaoke: true,
+                lrclib: false,
+            },
             ..Self::default()
         };
         File::create_new(path)?.write_all(&serde_json::to_vec_pretty(&recovered)?)?;
@@ -209,6 +225,9 @@ mod tests {
         )?;
         let mut profile = Profile::at(&dir)?;
         assert!(profile.settings.share && profile.settings.display == Display::ArtistTitle);
+        assert!(profile.settings.lyrics.karaoke && profile.settings.lyrics.lrclib);
+        profile.settings.lyrics.karaoke = false;
+        profile.settings.lyrics.lrclib = false;
         assert!(!profile.settings.restore && profile.settings.last.id.is_none());
         profile.settings.restore = true;
         profile.settings.presence.delay = 8;
@@ -226,6 +245,7 @@ mod tests {
         );
         assert_eq!(profile.settings.last.position, 28);
         assert_eq!(profile.settings.presence.delay, 8);
+        assert!(!profile.settings.lyrics.karaoke && !profile.settings.lyrics.lrclib);
         let crate::panels::Message::Save(edit)=crate::panels::Message::decode(crate::panels::Kind::Settings,
             r#"{"action":"save","value":{"display":"deezer","share":false,"block_trackers":true,"restore":false,"quit_on_close":false,"tooltip":"name","presence":{}}}"#).unwrap() else {panic!()};
         edit.apply(&mut profile.settings);

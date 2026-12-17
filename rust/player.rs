@@ -213,10 +213,14 @@ impl Track {
     }
 
     pub fn bookmark(&self) -> Option<(u64, u64)> {
+        Some((self.song_id()?, self.position_ms? / 1000))
+    }
+
+    pub fn song_id(&self) -> Option<u64> {
         if self.kind != Kind::Song {
             return None;
         }
-        Some((public_id(&self.track_id)?, self.position_ms? / 1000))
+        public_id(&self.track_id)
     }
 
     fn image(&self) -> Option<String> {
@@ -247,7 +251,7 @@ impl Track {
 
     pub fn local(&self) -> Value {
         json!({"id":public_id(&self.track_id).map(|id|id.to_string()),"title":self.title,"artist":self.artist,"album":self.album,"cover":self.image(),
-            "song":self.kind==Kind::Song && public_id(&self.track_id).is_some(),
+            "song":self.song_id().is_some(),
             "duration":self.duration,"position":self.position_ms,"playing":self.playing})
     }
 

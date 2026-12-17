@@ -126,14 +126,23 @@
 </div>
 </main>
 <main id="lyrics">
-<div class="between"><strong id="lyricTitle" data-i="lyrics"></strong><button data-cmd="show">Deezer ↗</button></div>
-<div id="lines">
-<p id="before"></p><strong id="line"></strong><p id="after"></p>
-<div id="message" role="status" data-i="start"></div>
+<div class="between lyricHeader">
+<div class="meta"><strong id="lyricTitle" data-i="lyrics" dir="auto"></strong><small id="lyricArtist" dir="auto"></small></div>
+<button id="karaoke" aria-pressed="true"><svg aria-hidden="true"><use href="#mic"/></svg><span data-i="karaoke"></span></button>
+<button data-cmd="show" data-aria="show"><svg><use href="#expand"/></svg></button>
 </div>
+<div id="lines">
+<div id="cues" hidden>
+<p id="before" dir="auto"></p><strong id="line" dir="auto"></strong><p id="after" dir="auto"></p>
+</div>
+<div id="plain" dir="auto" tabindex="0" hidden></div>
+<div id="message" role="status" data-i="start"></div>
+<button id="again" data-i="again" hidden></button>
+</div>
+<small id="plainSource" hidden></small>
 <div class="between" id="sync" hidden><button id="earlier" data-aria="earlier">− 0.5 s</button><span id="offset"></span><button id="later" data-aria="later">+ 0.5 s</button></div>
-<div class="between"><button id="openFile" data-i="openFile" disabled></button><input type="file" id="file" accept=".lrc" hidden>
-<label id="remoteLabel">LRCLIB<input type="checkbox" id="remote"></label></div>
+<div class="between lyricTools"><button id="openFile" data-i="openFile" disabled></button><input type="file" id="file" accept=".lrc" hidden>
+<label id="remoteLabel">LRCLIB<input type="checkbox" id="remote" aria-describedby="disclosure" checked></label></div>
 <small id="disclosure" data-i="disclosure"></small>
 </main>
 <script>/*__CODE__*/</script>

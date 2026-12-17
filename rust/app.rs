@@ -39,6 +39,7 @@ pub enum Action {
     Loaded,
     Offline,
     Sample(u64, String),
+    Lyrics(WindowId, u64, u32, String),
 }
 
 fn browser(
@@ -330,7 +331,9 @@ impl App<'_> {
     fn tick(&mut self) {
         let now = Instant::now();
         let active = self.current.as_ref().is_some_and(|t| t.playing);
-        let interval = if self.panels.floating() {
+        let interval = if self.panels.has(Kind::Lyrics) {
+            700
+        } else if self.panels.floating() {
             1200
         } else if active {
             2000
@@ -386,6 +389,21 @@ impl App<'_> {
             Action::Sample(id, raw) => {
                 if self.poll.accept(id) && self.watching() && self.player_page() {
                     self.sample(Track::read(&raw));
+                }
+            }
+            Action::Lyrics(window, id, version, raw) => {
+                if self.current.as_ref().and_then(Track::song_id) == Some(id)
+                    && self.player_page()
+                    && let Some(panel) = self.panels.get(Kind::Lyrics)
+                    && panel.id() == window
+                {
+                    let result = serde_json::from_str::<serde_json::Value>(&raw).ok();
+                    panel.send(
+                        "lyrics",
+                        &serde_json::json!({
+                            "id":id.to_string(), "version":version, "result":result
+                        }),
+                    );
                 }
             }
             Action::Update(event) => {
@@ -448,7 +466,58 @@ impl App<'_> {
                     self.panels.settings(&self.profile.settings, self.tab);
                     self.refresh_status();
                 } else {
+                    if panel.kind == Kind::Lyrics {
+                        panel.send(
+                            "lyricsOptions",
+                            &serde_json::json!(self.profile.settings.lyrics),
+                        );
+                    }
                     self.panels.now(self.current.as_ref());
+                }
+            }
+            Message::LyricsOptions(options) => {
+                self.profile.settings.lyrics = options;
+                let _ = self.profile.save();
+            }
+            Message::Lyrics {
+                id: requested,
+                version,
+                start,
+            } => {
+                // Only the current public song can be requested. Never inject text
+                // received from either WebView into the player script.
+                let Some(track) = self.current.as_ref().and_then(Track::song_id) else {
+                    return;
+                };
+                if requested != track.to_string() || !self.player_page() {
+                    return;
+                }
+                if start {
+                    let script = include_str!("deezer-lyrics.js")
+                        .replace("__TRACK__", &track.to_string())
+                        .replace("__VERSION__", &version.to_string());
+                    let _ = self.view.evaluate_script(&script);
+                } else {
+                    // WebView2 returns immediately for a Promise. The local panel
+                    // polls only while its current request is pending.
+                    let script = format!(
+                        r#"location.origin === "https://www.deezer.com" && window === top
+                            ? window[Symbol.for("deezer-discord-rpc.lyrics")]?.read?.("{track}",{version}) ?? null
+                            : null"#
+                    );
+                    let proxy = self.events.clone();
+                    let _ = self
+                        .view
+                        .evaluate_script_with_callback(&script, move |raw| {
+                            if raw != "null" {
+                                let data = if raw.len() <= 256 * 1024 {
+                                    raw
+                                } else {
+                                    String::new()
+                                };
+                                let _ = proxy.send_event(Action::Lyrics(id, track, version, data));
+                            }
+                        });
                 }
             }
             Message::Tab(tab) => {

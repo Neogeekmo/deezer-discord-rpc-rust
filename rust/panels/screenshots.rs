@@ -123,11 +123,14 @@ fn readme_screenshots() -> Result<()> {
                     }
                     Kind::Mini => p.send("now", &track.local()),
                     Kind::Lyrics => {
-                        p.send("now", &track.local());
+                        let mut sample = track.local();
+                        sample["playing"] = json!(false);
+                        sample["position"] = json!(65100);
+                        p.send("now", &sample);
                         // A single short cue from https://lrclib.net/api/get/4057298
                         p.view
                             .evaluate_script(
-                                r#"loadLyrics("[01:03.41]Your mind is dissolving light","LRC")"#,
+                                r#"resetLines(); loadLyrics("[01:03.41]Your mind is dissolving light","LRC")"#,
                             )
                             .unwrap();
                     }

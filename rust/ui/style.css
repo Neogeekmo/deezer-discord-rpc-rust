@@ -95,16 +95,41 @@ html[data-mode=mini] #mini{display:flex!important;align-items:center;justify-con
 .controls .primary{background:#fff}
 .controls button:nth-child(4){margin-inline-start:auto}
 .flip{transform:scaleX(-1)}
-#lyrics{padding:12px 20px;gap:6px}
-#lyrics button{font-size:13px;min-height:30px;padding:0 13px}
-#remoteLabel{margin:0;gap:9px;color:white}
-#lines{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;min-height:0;overflow:auto;overflow-wrap:anywhere}
-#lines p{font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;flex:none}
-#line{font-size:clamp(17px,5vw,26px);font-weight:700;line-height:1.23;letter-spacing:-.3px}
-#lines p:empty,#message:empty{display:none}
-#offset,#disclosure{font-size:12px;color:var(--dim)}
-#sync{margin-bottom:4px}
-@media(max-height:300px){#lines p{display:none}#lyrics{gap:4px;padding:9px 14px}#line{font-size:18px}}
+#lyrics{padding:14px 20px 12px;gap:8px;overflow:auto;background:linear-gradient(180deg,#1d1825,#101014 80%)}
+#lyrics button{font-size:13px;min-height:30px;padding:0 13px;flex-shrink:0;background:#ffffff10}
+#lyrics button:hover:enabled{background:#ffffff20}
+#lyrics .lyricHeader{gap:8px}
+.lyricHeader .meta{flex:1}
+.lyricHeader button{display:flex;align-items:center;justify-content:center;gap:6px}
+#lyrics .lyricHeader [data-cmd]{padding:0;width:30px}
+.lyricHeader svg{width:17px;height:17px}
+#lyrics #karaoke[aria-pressed=true]{background:var(--accent);color:#1a1025}
+#lyrics #karaoke[aria-pressed=true]:hover{background:#d6adff}
+#remoteLabel{margin:0;gap:9px;color:white;cursor:pointer}
+#lines{flex:1;display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:10px;text-align:center;min-height:60px;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
+#cues{width:100%;margin:auto}
+#cues p{font-size:clamp(14px,3.3vw,21px);line-height:1.4;min-height:1.4em;margin:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#aaa5b7}
+#line{display:block;font-size:clamp(20px,min(5.8vw,8vh),52px);font-weight:750;line-height:1.22;letter-spacing:-.4px;text-wrap:balance}
+#line.upcoming{color:#c6becf}
+#line span{background:linear-gradient(to right,#cf94ff var(--fill,0%),#faf8ff var(--fill,0%));background-clip:text;color:transparent}
+#line:dir(rtl) span{background-image:linear-gradient(to left,#cf94ff var(--fill,0%),#faf8ff var(--fill,0%))}
+@media(forced-colors:active){#line span{color:CanvasText}#line span.sung{color:Highlight}}
+#plain{width:100%;overflow:auto;white-space:pre-wrap;font-size:clamp(17px,4vw,27px);line-height:1.65;scrollbar-width:thin}
+#message:empty{display:none}
+#offset,#plainSource,#disclosure{font-size:12px;color:var(--dim)}
+#lyrics:has(#remote:not(:checked)) #disclosure{display:none}
+#offset,#plainSource{text-align:center;font-variant-numeric:tabular-nums}
+#sync{direction:ltr}
+.lyricTools{padding-top:10px;border-top:1px solid var(--line)}
+@media(max-height:340px){
+  #lyrics{gap:4px;padding:8px 14px}
+  #line{font-size:19px}
+  #cues p{margin:3px 0}
+  #before{display:none}
+  .lyricTools{padding-top:5px}
+  #disclosure{line-height:1.25}
+}
+@media(max-height:285px){#after{display:none}}
 @media(max-width:820px){#status{display:none}#presence{gap:4%;grid-template-columns:minmax(0,1fr) minmax(245px,.84fr)}.two{grid-template-columns:1fr;gap:0}.card{padding:15px}.art{width:62px}#tokens button{padding:0 11px}}
 @media(max-width:640px){header{gap:20px}nav{gap:14px}nav button{font-size:13px}#presence{display:flex;flex-direction:column}aside{order:-1;position:static;margin-bottom:22px;width:100%}#tokens button{padding:0 13px}}
 #settings .primary{background:var(--accent);color:#160a22}
@@ -123,9 +148,6 @@ html[data-mode=mini] #mini{display:flex!important;align-items:center;justify-con
 #result{overflow-wrap:anywhere}
 #status{max-width:23%;text-align:end}
 #status:empty{display:none}
-#lyrics .between button{flex-shrink:0}
-#lyrics{overflow:auto}
-#sync{direction:ltr}
 html[dir=rtl] input[type=checkbox]:checked::before{transform:translateX(-16px)}
 html[dir=rtl] input[type=text]{direction:ltr;text-align:right}
 #settings input[type=number]{flex-shrink:0}

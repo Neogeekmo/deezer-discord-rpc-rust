@@ -2,7 +2,7 @@
 use crate::{
     Result,
     app::Action,
-    config::{Settings, Tooltip},
+    config::{LyricsOptions, Settings, Tooltip},
     i18n::{self, t},
     player::{Display, Presence, Track},
 };
@@ -36,7 +36,7 @@ impl Kind {
         match self {
             Self::Settings => ("settings", t("settings"), 990, 740, 620, 470),
             Self::Mini => ("mini", t("mini"), 390, 142, 325, 125),
-            Self::Lyrics => ("lyrics", t("lyrics"), 460, 338, 340, 260),
+            Self::Lyrics => ("lyrics", t("lyrics"), 520, 390, 340, 260),
         }
     }
 
@@ -51,6 +51,7 @@ impl Kind {
             .replace("__CONNECT__", network)
             .replace("/*__STYLE__*/", include_str!("ui/style.css"))
             .replace("/*__CODE__*/", include_str!("ui/ui.js"))
+            .replace("/*__LYRICS__*/", include_str!("ui/lyrics.js"))
             .replace(
                 "/*__LANG__*/null",
                 &i18n::panel().to_string().replace('<', "\\u003c"),
@@ -112,6 +113,12 @@ pub enum Message {
     Clear,
     Resume,
     Control(String),
+    Lyrics {
+        id: String,
+        version: u32,
+        start: bool,
+    },
+    LyricsOptions(LyricsOptions),
 }
 
 impl Message {
@@ -123,6 +130,7 @@ impl Message {
         let settings = kind == Kind::Settings;
         let allowed = match &m {
             Self::Ready => true,
+            Self::Lyrics { .. } | Self::LyricsOptions(_) => kind == Kind::Lyrics,
             Self::Tab(tab) => settings && matches!(tab.as_str(), "presence" | "privacy" | "app"),
             Self::Preview(e) | Self::Save(e) => {
                 settings && e.presence.valid() && i18n::valid(&e.language)
