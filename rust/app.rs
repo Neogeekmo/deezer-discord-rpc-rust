@@ -16,7 +16,7 @@ use wry::{
 
 use crate::{
     Result,
-    config::Profile,
+    config::{Profile, Theme},
     discord::{Client, Status},
     i18n::{self, t},
     panels::{Kind, Message, Panels},
@@ -129,6 +129,14 @@ fn settings_button(version: Option<&semver::Version>) -> String {
         .replace("__UPDATE__", &serde_json::json!(update).to_string())
 }
 
+fn theme_script(theme: Theme) -> String {
+    let style = match theme {
+        Theme::Glass => include_str!("ui/deezer.css"),
+        Theme::Deezer => "",
+    };
+    include_str!("deezer-theme.js").replace("__STYLE__", &serde_json::json!(style).to_string())
+}
+
 struct App<'a> {
     window: &'a Window,
     view: &'a WebView,
@@ -198,6 +206,14 @@ impl App<'_> {
         if cfg!(windows) && self.player_page() {
             let script = settings_button(self.updates.available.as_ref());
             let _ = self.view.evaluate_script(&script);
+        }
+    }
+
+    fn apply_theme(&self) {
+        if self.player_loaded {
+            let _ = self
+                .view
+                .evaluate_script(&theme_script(self.profile.settings.theme));
         }
     }
 
@@ -375,6 +391,7 @@ impl App<'_> {
     fn navigate(&mut self, loaded: bool) {
         self.loaded = loaded;
         self.player_loaded = self.player_page();
+        self.apply_theme();
         self.inject_settings();
         self.reset();
     }
@@ -469,6 +486,7 @@ impl App<'_> {
         };
         match msg {
             Message::Drag => panel.drag(),
+            Message::Resize { width, height } => panel.resize(width, height),
             Message::Minimize => panel.minimize(),
             Message::Close => self.close_panel(id),
             Message::Seek { id, seconds } => {
@@ -578,8 +596,12 @@ impl App<'_> {
                 }
                 let refresh_tray = old.share != edit.share || old.language != edit.language;
                 let language_changed = old.language != edit.language;
+                let theme_changed = old.theme != edit.theme;
                 let check_now = !old.auto_update && edit.auto_update;
                 edit.apply(&mut self.profile.settings);
+                if theme_changed {
+                    self.apply_theme();
+                }
                 if refresh_tray
                     && let Ok(tray) = Tray::new(&self.profile.settings, self.events.clone())
                 {

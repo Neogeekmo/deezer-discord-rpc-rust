@@ -1,0 +1,32 @@
+/* Loaded only in the local settings window. The Deezer page has its own bar styles. */
+:root[data-theme=glass] {
+  --dim: #ffffffbd;
+  --line: #ffffff12;
+  --accent: #d3ddff;
+  --surface: #ffffff10;
+  --panel: #0e10194d;
+}
+:root[data-theme=glass] body {
+  background:
+    radial-gradient(85% 115% at 0% 0%, #49688a70, transparent 80%),
+    radial-gradient(90% 130% at 110% 100%, #83435760, transparent 70%),
+    rgb(16 17 26 / 90%);
+}
+:root[data-theme=glass] #settings {
+  header, footer { background: var(--panel); border: 0; }
+  .lead, .card, #buttons div, .log > .logRow { background: var(--surface); }
+  .card { box-shadow: 0 5px 16px #0001; }
+  select, textarea, input:not([type=checkbox]) {
+    background-color: var(--panel);
+    border-color: transparent;
+  }
+  option { color: white; background: #22232b; }
+  button:not(nav button, .primary) { background: var(--surface); }
+  button:not(nav button, .primary):hover:enabled { background: #ffffff20; }
+  .primary:enabled { background: #f0f3ff; color: #141622; }
+  .primary:enabled:hover { background: white; }
+  .primary:disabled { background: #ffffff10; color: var(--dim); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root[data-theme=glass] body { background: #161720; }
+}

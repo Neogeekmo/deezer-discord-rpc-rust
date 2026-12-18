@@ -140,11 +140,16 @@ function sync() {
   }
   const i = left - 1;
   if (cursor !== i) {
+    const advance = cursor >= 0 && i === cursor + 1;
     cursor = i;
     text("before",lines[i-1]?.lyric);
     renderLine(lines[i],lines[i+1]);
     text("after",lines[i]?.lyric ? lines[i+1]?.lyric : "");
     $("lines").scrollTop = 0;
+    if (advance && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      $("cues").animate([{opacity: .68, transform:"translateY(6px)"}, {opacity:1, transform:"none"}],
+        {duration:220, easing:"ease-out"});
+    }
   }
   if (!lines[i]?.lyric && lines[i+1] && song?.position != null) {
     const wait = "♪ " + time(Math.ceil((lines[i+1].ms-timestamp)/1000));
@@ -160,6 +165,7 @@ function sync() {
 }
 
 function updateLyrics(changed) {
+  artwork("lyricArt", song?.cover, "lyricAmbient");
   $("openFile").disabled = !song || (!song.song && song.position == null);
   refreshLyricsLabels();
   if (changed) return lookup();
@@ -297,6 +303,21 @@ async function lookupRemote(retried, deezerFailed = false) {
 }
 
 if (mode === "lyrics") {
+  const grip = $("resizeLyrics");
+  grip.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    grip.setPointerCapture(event.pointerId);
+    const dx = innerWidth - event.screenX, dy = innerHeight - event.screenY;
+    grip.onpointermove = grip.onpointerup = move => {
+      if (move.pointerId !== event.pointerId) return;
+      post("resize", {
+        width: Math.max(0, Math.round(move.screenX + dx)),
+        height: Math.max(0, Math.round(move.screenY + dy))
+      });
+    };
+  };
+  grip.onlostpointercapture = () => { grip.onpointermove = grip.onpointerup = null; };
   const saveOptions = () => post("lyrics_options",{lrclib:$("remote").checked,karaoke:karaoke()});
   $("earlier").onclick = () => adjust(-500);
   $("later").onclick = () => adjust(500);

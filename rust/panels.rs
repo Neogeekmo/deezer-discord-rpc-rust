@@ -2,7 +2,7 @@
 use crate::{
     Result,
     app::Action,
-    config::{LyricsOptions, Settings, Tooltip},
+    config::{LyricsOptions, Settings, Theme, Tooltip},
     i18n::{self, t},
     player::{Display, Presence, Track},
 };
@@ -36,7 +36,7 @@ impl Kind {
         match self {
             Self::Settings => ("settings", t("settings"), 990, 740, 620, 470),
             Self::Mini => ("mini", t("mini"), 332, 114, 332, 114),
-            Self::Lyrics => ("lyrics", t("lyrics"), 520, 390, 340, 260),
+            Self::Lyrics => ("lyrics", t("lyrics"), 484, 332, 340, 248),
         }
     }
 
@@ -46,18 +46,25 @@ impl Kind {
         } else {
             "'none'"
         };
-        let (mini_style, mini_script) = if self == Self::Mini {
-            (include_str!("ui/mini.css"), include_str!("ui/mini.js"))
-        } else {
-            ("", "")
+        let panel_style = match self {
+            Self::Mini => include_str!("ui/mini.css"),
+            Self::Lyrics => include_str!("ui/lyrics.css"),
+            Self::Settings => include_str!("ui/settings-theme.css"),
         };
         include_str!("ui/index.html")
             .replace("__MODE__", self.info().0)
             .replace("__CONNECT__", network)
             .replace("/*__STYLE__*/", include_str!("ui/style.css"))
-            .replace("/*__MINI_STYLE__*/", mini_style)
+            .replace("/*__PANEL_STYLE__*/", panel_style)
             .replace("/*__CODE__*/", include_str!("ui/ui.js"))
-            .replace("/*__MINI__*/", mini_script)
+            .replace(
+                "/*__MINI__*/",
+                if self == Self::Mini {
+                    include_str!("ui/mini.js")
+                } else {
+                    ""
+                },
+            )
             .replace("/*__LYRICS__*/", include_str!("ui/lyrics.js"))
             .replace(
                 "/*__LANG__*/null",
@@ -71,6 +78,8 @@ impl Kind {
 pub struct Edit {
     #[serde(default)]
     pub language: String,
+    #[serde(default)]
+    pub theme: Theme,
     #[serde(default = "enabled")]
     pub auto_update: bool,
     pub display: Display,
@@ -91,6 +100,7 @@ impl Edit {
         let old = [t("listen"), t("viewAlbum")];
         i18n::select(&self.language);
         s.language = self.language;
+        s.theme = self.theme;
         s.auto_update = self.auto_update;
         s.display = self.display;
         s.presence = self.presence;
@@ -121,6 +131,10 @@ pub enum Message {
     Resume,
     Control(String),
     Drag,
+    Resize {
+        width: u32,
+        height: u32,
+    },
     Minimize,
     Close,
     Seek {
@@ -144,7 +158,9 @@ impl Message {
         let settings = kind == Kind::Settings;
         let allowed = match &m {
             Self::Ready => true,
-            Self::Drag | Self::Minimize | Self::Close | Self::Seek { .. } => kind == Kind::Mini,
+            Self::Drag | Self::Minimize | Self::Close => kind != Kind::Settings,
+            Self::Seek { .. } => kind == Kind::Mini,
+            Self::Resize { .. } => kind == Kind::Lyrics,
             Self::Lyrics { .. } | Self::LyricsOptions(_) => kind == Kind::Lyrics,
             Self::Tab(tab) => settings && matches!(tab.as_str(), "presence" | "privacy" | "app"),
             Self::Preview(e) | Self::Save(e) => {
@@ -183,6 +199,15 @@ impl Panel {
     }
     pub fn minimize(&self) {
         self.window.set_minimized(true);
+    }
+    pub fn resize(&self, width: u32, height: u32) {
+        if !self.window.is_maximized() {
+            let (_, _, _, _, min_width, min_height) = self.kind.info();
+            self.window.set_inner_size(LogicalSize::new(
+                width.clamp(min_width, 7680),
+                height.clamp(min_height, 4320),
+            ));
+        }
     }
     pub fn send(&self, topic: &str, data: &Value) {
         if self.ready {
@@ -241,29 +266,29 @@ impl Panels {
         }
         let (_, title, w, h, minw, minh) = kind.info();
         let mini = kind == Kind::Mini;
+        let floating = kind != Kind::Settings;
         let builder = WindowBuilder::new()
             .with_title(format!("Deezer · {title}"))
             .with_visible(false)
             .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(LogicalSize::new(minw, minh))
-            .with_always_on_top(kind != Kind::Settings)
-            .with_decorations(!mini)
+            .with_always_on_top(floating)
+            .with_decorations(!floating)
             .with_resizable(!mini)
             .with_maximizable(!mini)
-            .with_transparent(mini);
+            .with_transparent(true);
         #[cfg(windows)]
         let builder = {
             use tao::platform::windows::WindowBuilderExtWindows;
-            // The mini player draws its own rounded shadow inside the transparent WebView.
-            builder.with_undecorated_shadow(!mini)
+            // Both floating panels draw a rounded shadow inside the WebView.
+            builder.with_undecorated_shadow(!floating)
         };
         let window = builder.build(target)?;
         let id = window.id();
         let initial = std::cell::Cell::new(true);
         let builder = WebViewBuilder::new_with_web_context(&mut self.context)
             .with_html(kind.html())
-            .with_background_color((0, 0, 0, 255))
-            .with_transparent(mini)
+            .with_transparent(true)
             .with_devtools(false)
             .with_clipboard(false)
             .with_navigation_handler(move |url| {

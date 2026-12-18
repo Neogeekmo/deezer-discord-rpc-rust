@@ -14,6 +14,14 @@ use crate::{
     session::Resume,
 };
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    Deezer,
+    #[default]
+    Glass,
+}
+
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tooltip {
@@ -36,6 +44,7 @@ pub struct LyricsOptions {
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub language: String,
+    pub theme: Theme,
     pub auto_update: bool,
     // An existing file without a sharing preference stays private.
     #[serde(default)]
@@ -56,6 +65,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: String::new(),
+            theme: Theme::default(),
             auto_update: true,
             share: true,
             block_trackers: true,
@@ -225,6 +235,8 @@ mod tests {
         )?;
         let mut profile = Profile::at(&dir)?;
         assert!(profile.settings.share && profile.settings.display == Display::ArtistTitle);
+        assert!(profile.settings.theme == Theme::Glass);
+        profile.settings.theme = Theme::Deezer;
         assert!(profile.settings.lyrics.karaoke && profile.settings.lyrics.lrclib);
         profile.settings.lyrics.karaoke = false;
         profile.settings.lyrics.lrclib = false;
@@ -244,6 +256,7 @@ mod tests {
             "https://www.deezer.com/fr/album/231"
         );
         assert_eq!(profile.settings.last.position, 28);
+        assert!(profile.settings.theme == Theme::Deezer);
         assert_eq!(profile.settings.presence.delay, 8);
         assert!(!profile.settings.lyrics.karaoke && !profile.settings.lyrics.lrclib);
         let crate::panels::Message::Save(edit)=crate::panels::Message::decode(crate::panels::Kind::Settings,

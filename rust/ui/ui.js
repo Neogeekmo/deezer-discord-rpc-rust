@@ -6,7 +6,7 @@ const text = (id, value) => { $(id).textContent = value || ""; };
 const show = (id, visible) => { $(id).hidden = !visible; };
 const time = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const target = (n, low, high) => Math.min(high, Math.max(low, n));
-function artwork(id, src) {
+function artwork(id, src, backdrop) {
   const img = $(id).querySelector("img");
   const svg = $(id).querySelector("svg");
   if (img.getAttribute("src") === (src || null)) return;
@@ -16,12 +16,19 @@ function artwork(id, src) {
   img.onload = () => { img.hidden = false; svg.style.display = "none"; };
   if (src) img.src = src;
   else img.removeAttribute("src");
+  if (backdrop) {
+    const ambient = $(backdrop);
+    ambient.hidden = true;
+    ambient.onload = () => { ambient.hidden = false; };
+    if (src) ambient.src = src;
+    else ambient.removeAttribute("src");
+  }
 }
 for (const el of document.querySelectorAll("[data-cmd]")) {
   el.onclick = () => post("control", el.dataset.cmd);
 }
 
-const rootKeys = ["language","auto_update","share","display","block_trackers","restore","quit_on_close","tooltip"];
+const rootKeys = ["language","theme","auto_update","share","display","block_trackers","restore","quit_on_close","tooltip"];
 const presenceKeys = ["name","details","state","album","cover","clock","links","first",
   "first_label","second","second_label","uploads","podcasts","radio","exclusions","delay"];
 let saved, timer, currentTab, latestJournal;
@@ -69,6 +76,7 @@ function edit() {
   return {...values(rootKeys), presence:values(presenceKeys)};
 }
 function dependents() {
+  document.documentElement.dataset.theme = $("theme").value;
   show("custom", $("display").value === "custom");
   $("album").disabled = !$("cover").checked;
   for (const id of ["first","second"]) $(id + "_label").disabled = $(id).value === "none";
@@ -205,7 +213,18 @@ function tick() {
 }
 
 /*__LYRICS__*/
-if (mode !== "settings") document.addEventListener("visibilitychange",tick);
+if (mode !== "settings") {
+  document.addEventListener("visibilitychange",tick);
+  for (const button of $(mode).querySelectorAll("[data-window]"))
+    button.onclick = () => post(button.dataset.window);
+  $(mode).onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || event.target.closest("button, input:enabled, label")) return;
+    if (mode === "mini" || event.target.closest(".lyricHeader")) post("drag");
+  };
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") post("close");
+  });
+}
 
 window.receive = (topic,data) => {
   switch (topic) {

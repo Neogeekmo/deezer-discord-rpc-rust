@@ -1,0 +1,45 @@
+/* Keep the theme inside the fixed controls. Don't clip Deezer's popovers. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  #page_player > div:has(.player-control-bar, [data-testid="progress_bar"]) {
+    --rpc-surface: 26 27 37;
+    --rpc-ink: 255 255 255;
+    background: linear-gradient(140deg, #ffffff0d, transparent 70%),
+      rgb(var(--rpc-surface) / 74%) !important;
+    backdrop-filter: blur(24px) saturate(145%);
+    border-color: transparent !important;
+    border-radius: 17px 17px 0 0;
+    box-shadow: 0 6px 24px #0002;
+
+    .chakra-ui-light & {
+      --rpc-surface: 255 255 255;
+      --rpc-ink: 22 22 30;
+    }
+
+    /* Clip the blurred artwork itself, leaving the controls free to overflow. */
+    &:has([data-testid="item_cover"] img)::before {
+      content: "";
+      position: absolute;
+      inset: -36px;
+      clip-path: inset(36px round 17px 17px 0 0);
+      z-index: -1;
+      pointer-events: none;
+      background: var(--rpc-cover, none) center / cover no-repeat;
+      filter: blur(24px) saturate(150%);
+      opacity: .13;
+    }
+
+    .slider-track:has([data-testid="progress_bar"]) {
+      --tempo-colors-background-accent-primary-default: #566a9e;
+      --tempo-colors-background-neutral-tertiary-default: rgb(var(--rpc-ink) / 7%);
+    }
+
+    [data-testid^="play_button_"] {
+      background: linear-gradient(140deg, #ffffff30, #ffffff08), rgb(var(--rpc-ink) / 14%) !important;
+      color: rgb(var(--rpc-ink)) !important;
+      box-shadow: 0 2px 6px #0002;
+    }
+    [data-testid^="play_button_"]:hover {
+      background-color: rgb(var(--rpc-ink) / 26%) !important;
+    }
+  }
+}

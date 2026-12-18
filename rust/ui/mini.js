@@ -4,15 +4,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let scrubbing = false;
 let scrubId;
 
-mini.onpointerdown = event => {
-  if (event.isPrimary && event.button === 0 && !event.target.closest("button, input:enabled")) {
-    post("drag");
-  }
-};
-$("miniMinimize").onclick = () => post("minimize");
-$("miniClose").onclick = () => post("close");
 document.onkeydown = event => {
-  if (event.key === "Escape") post("close");
   if (event.code === "Space" && !event.repeat && !event.target.closest("button")) {
     event.preventDefault();
     post("control", "play");
@@ -28,14 +20,7 @@ function updateMini(changed) {
       el.title = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight ? label : "";
     }
   }
-  artwork("miniArt", song?.cover);
-  const ambient = $("ambient");
-  if (ambient.getAttribute("src") !== (song?.cover || null)) {
-    ambient.hidden = true;
-    ambient.onload = () => { ambient.hidden = false; };
-    if (song?.cover) ambient.src = song.cover;
-    else ambient.removeAttribute("src");
-  }
+  artwork("miniArt", song?.cover, "ambient");
   mini.classList.toggle("playing", !!song?.playing);
   $("playIcon").setAttribute("href", song?.playing ? "#pause" : "#play");
   const timed = song?.position != null && !!song.duration;

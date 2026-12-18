@@ -33,6 +33,12 @@ To listen privately without stopping the music, right-click the tray icon and ch
 
 If your profile stays blank, check that sharing is on in both apps and that they’re running in the same Windows session. Upgrades keep your previous settings, including any decision to turn sharing off.
 
+## Appearance
+
+Open **Settings → Application → Playback bar and settings** to choose **Liquid Glass** or **Deezer**. The settings window previews your choice immediately. Click **Save** to apply it to the playback bar without reloading the page. The app remembers it across restarts.
+
+Liquid Glass is the default. It gives the settings window a translucent background and tints the bottom playback bar with the current cover. The rest of Deezer keeps its original appearance. The mini player and synced lyrics keep their separate floating designs with either choice.
+
 ## Mini player and lyrics
 
 | Mini player | Synced lyrics |
@@ -40,7 +46,9 @@ If your profile stays blank, check that sharing is on in both apps and that they
 | ![Mini player showing the album art and playback controls for To the Hellfire](docs/screenshots/mini.png) | ![Synced lyrics for To the Hellfire with timing controls](docs/screenshots/lyrics.png) |
 | Drag the cover or title to move the floating player. Use the microphone to open lyrics or the arrow to return to Deezer. | Open a UTF-8 `.lrc` file up to 256 KiB and adjust timing in half-second steps. Changing tracks clears the file. |
 
-Hover over the mini player or press **Tab** to reveal the window controls. **Esc** closes just the mini player. Drag the progress bar or focus it and use the arrow keys to seek within a song. For live streams, the player hides the timeline.
+Hover over the mini player or press **Tab** to reveal the window controls. Drag the progress bar or focus it and use the arrow keys to seek within a song. For live streams, the player hides the timeline.
+
+Drag the cover or title to move the lyrics window. Use the lower-right corner to resize it. **Esc** closes the focused floating window and leaves playback running.
 
 Right-click the tray icon to open either window. The lyrics window looks up the current song on Deezer as soon as it has a track ID. **Karaoke** highlights words as you listen. When only line timings are available, the app estimates word timing. Turn Karaoke off for a static highlight on the current line. Lyrics without timestamps appear as scrollable text.
 

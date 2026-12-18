@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://e-cdns-images.dzcdn.net; connect-src __CONNECT__; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Deezer</title>
-<style>/*__STYLE__*//*__MINI_STYLE__*/</style>
+<style>/*__STYLE__*//*__PANEL_STYLE__*/</style>
 </head>
 <body>
 <svg width="0" height="0" class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -23,6 +23,9 @@
 <symbol id="pause" viewBox="0 0 24 24"><rect x="4" y="3" width="6" height="18" rx="1.8"/><rect x="14" y="3" width="6" height="18" rx="1.8"/></symbol>
 <symbol id="mic" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></g></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M6 18 19 5M8 5h11v11" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="minimizeIcon" viewBox="0 0 16 16"><path d="M3 8h10"/></symbol>
+<symbol id="closeIcon" viewBox="0 0 16 16"><path d="m3.5 3.5 9 9m-9 0 9-9"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h18" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
 </defs>
 </svg>
 <main id="settings">
@@ -89,6 +92,7 @@
 </section>
 <section id="app" hidden>
 <div class="between"><h1 data-i="app"></h1><small id="version"></small></div>
+<label class="row"><span data-i="theme"></span><select id="theme"><option value="glass">Liquid Glass</option><option value="deezer">Deezer</option></select></label>
 <label class="row"><span data-i="language"></span><select id="language"></select></label>
 <div id="updateBox" hidden>
 <div class="row" id="updateRow">
@@ -120,8 +124,8 @@
 </div>
 <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="windowTools">
-<button id="miniMinimize" data-aria="minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
-<button id="miniClose" data-aria="closeWindow"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9m-9 0 9-9"/></svg></button>
+<button id="miniMinimize" data-window="minimize" data-aria="minimize"><svg aria-hidden="true"><use href="#minimizeIcon"/></svg></button>
+<button id="miniClose" data-window="close" data-aria="closeWindow"><svg aria-hidden="true"><use href="#closeIcon"/></svg></button>
 </div>
 <div id="timeline" dir="ltr">
 <span id="time"></span>
@@ -138,10 +142,14 @@
 </div>
 </main>
 <main id="lyrics">
+<img id="lyricAmbient" alt="" draggable="false" hidden>
 <div class="between lyricHeader">
+<div class="art" id="lyricArt" aria-hidden="true"><svg><use href="#wave"/></svg><img alt="" draggable="false" hidden></div>
 <div class="meta"><strong id="lyricTitle" data-i="lyrics" dir="auto"></strong><small id="lyricArtist" dir="auto"></small></div>
-<button id="karaoke" aria-pressed="true"><svg aria-hidden="true"><use href="#mic"/></svg><span data-i="karaoke"></span></button>
+<button id="karaoke" aria-pressed="true" data-aria="karaoke"><svg aria-hidden="true"><use href="#mic"/></svg><span data-i="karaoke"></span></button>
 <button data-cmd="show" data-aria="show"><svg><use href="#expand"/></svg></button>
+<button data-window="minimize" data-aria="minimize"><svg aria-hidden="true"><use href="#minimizeIcon"/></svg></button>
+<button data-window="close" data-aria="closeWindow"><svg aria-hidden="true"><use href="#closeIcon"/></svg></button>
 </div>
 <div id="lines">
 <div id="cues" hidden>
@@ -151,11 +159,15 @@
 <div id="message" role="status" data-i="start"></div>
 <button id="again" data-i="again" hidden></button>
 </div>
+<div class="lyricTools">
+<button id="openFile" data-aria="openFile" disabled><svg aria-hidden="true"><use href="#folder"/></svg><span>LRC</span></button>
+<input type="file" id="file" accept=".lrc" hidden>
 <small id="plainSource" hidden></small>
-<div class="between" id="sync" hidden><button id="earlier" data-aria="earlier">− 0.5 s</button><span id="offset"></span><button id="later" data-aria="later">+ 0.5 s</button></div>
-<div class="between lyricTools"><button id="openFile" data-i="openFile" disabled></button><input type="file" id="file" accept=".lrc" hidden>
-<label id="remoteLabel">LRCLIB<input type="checkbox" id="remote" aria-describedby="disclosure" checked></label></div>
+<div id="sync" hidden><button id="earlier" data-aria="earlier"></button><span id="offset"></span><button id="later" data-aria="later"></button></div>
+<label id="remoteLabel">LRCLIB<input type="checkbox" id="remote" aria-describedby="disclosure" checked></label>
+</div>
 <small id="disclosure" data-i="disclosure"></small>
+<div id="resizeLyrics" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 12 12 3M8 12l4-4"/></svg></div>
 </main>
 <script>/*__CODE__*/</script>
 </body></html>

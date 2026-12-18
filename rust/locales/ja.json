@@ -72,6 +72,7 @@
   "security": "セキュリティ",
   "masked": "非公開アドレス",
   "language": "言語",
+  "theme": "再生バーと設定",
   "system": "システムの言語",
   "startup": "Windows起動時に実行（即時反映）",
   "restore": "この端末で前回のページ、曲、再生位置を復元",

@@ -18,16 +18,24 @@ fn only_settings_can_change_windows_or_privacy() {
 }
 
 #[test]
-fn mini_window_actions_and_seeking_are_local_to_the_mini_player() {
+fn floating_window_actions_are_scoped_to_their_panels() {
     for msg in [
         r#"{"action":"drag"}"#,
         r#"{"action":"minimize"}"#,
         r#"{"action":"close"}"#,
-        r#"{"action":"seek","value":{"id":"42","seconds":18}}"#,
     ] {
         assert!(Message::decode(Kind::Mini, msg).is_some());
         assert!(Message::decode(Kind::Settings, msg).is_none());
-        assert!(Message::decode(Kind::Lyrics, msg).is_none());
+        assert!(Message::decode(Kind::Lyrics, msg).is_some());
+    }
+    let resize = r#"{"action":"resize","value":{"width":412,"height":330}}"#;
+    let seek = r#"{"action":"seek","value":{"id":"42","seconds":18}}"#;
+    for kind in [Kind::Lyrics, Kind::Mini, Kind::Settings] {
+        assert_eq!(
+            Message::decode(kind, resize).is_some(),
+            kind == Kind::Lyrics
+        );
+        assert_eq!(Message::decode(kind, seek).is_some(), kind == Kind::Mini);
     }
     for msg in [
         r#"{"action":"seek","value":{"id":"42","seconds":-1}}"#,
@@ -137,6 +145,7 @@ fn check_panels(lyrics: &str) -> Result<()> {
                 let activity = track.activity(cfg.display, &cfg.presence, 1_000_000);
                 if activity.payload()["details"] == "Lou Rivage"
                     && cfg.language == "ar"
+                    && cfg.theme == Theme::Deezer
                     && !cfg.auto_update
                     && !cfg.share
                 {
@@ -180,6 +189,15 @@ fn check_panels(lyrics: &str) -> Result<()> {
 
 #[cfg(windows)]
 const SETTINGS: &str = r#"(() => {
+    const appearance = () => [getComputedStyle(document.body).background,
+        getComputedStyle($("settings")).getPropertyValue("--accent")].join();
+    if (edit().theme !== "glass" || document.documentElement.dataset.theme !== "glass") return false;
+    const glass = appearance();
+    $("theme").value = "deezer";
+    $("theme").dispatchEvent(new Event("input"));
+    if (edit().theme !== "deezer" || appearance() === glass) return false;
+    $("cancel").click();
+    if (edit().theme !== "glass" || appearance() !== glass) return false;
     if ($("language").options.length !== 28 || !edit().auto_update) return false;
     if (!$("share").checked || $("display").value !== "title_artist" ||
         $("activity").textContent !== "Nuit claire - Lou Rivage") return false;
@@ -200,6 +218,7 @@ const SETTINGS: &str = r#"(() => {
     window.receive("updates",{status:"current"});
     if (!$("install").hidden || $("check").disabled || $("check").hidden) return false;
     $("language").value="ar";
+    $("theme").value="deezer";
     $("auto_update").checked=false;
     $("share").checked=false;
     tab("privacy");

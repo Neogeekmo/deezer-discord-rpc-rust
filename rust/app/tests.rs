@@ -180,8 +180,19 @@ fn settings_button_click() -> Result<()> {
         view.webview().add_WebResourceRequested(
             &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
                 if let Some(args) = args {
-                    let stream =
-                        SHCreateMemStream(Some(b"<!doctype html><body>test</body>")).unwrap();
+                    let html = br#"<!doctype html><body>
+                        <div id="dzr-app"><div class="naboo">
+                          <div id="page_topbar"><input id="topbar-search"></div>
+                          <aside id="page_sidebar"></aside>
+                          <div id="page_content"><div data-testid="play"><button></button></div></div>
+                          <div id="page_player"><div style="position:fixed;bottom:0">
+                            <button data-testid="play_button_play"></button>
+                            <div class="slider-track"><input data-testid="progress_bar"></div>
+                            <section role="dialog" data-testid="audio_settings"></section>
+                          </div></div>
+                          <div role="menu"></div>
+                        </div></div></body>"#;
+                    let stream = SHCreateMemStream(Some(html)).unwrap();
                     let response = env.CreateWebResourceResponse(
                         &stream,
                         200,
@@ -203,6 +214,32 @@ fn settings_button_click() -> Result<()> {
     events.run_return(|event, _, flow| {
         match event {
             Event::UserEvent(Action::Loaded) => {
+                let glass = theme_script(Theme::Glass);
+                let classic = theme_script(Theme::Deezer);
+                let theme_check = format!(r#"(() => {{
+                    const own = new CSSStyleSheet();
+                    document.adoptedStyleSheets.push(own);
+                    const bar = document.querySelector('#page_player > div');
+                    const surface = el => {{
+                        const s = getComputedStyle(el);
+                        return [s.background, s.backdropFilter, s.borderRadius, s.boxShadow, s.color,
+                            s.font, s.getPropertyValue("--tempo-colors-background-accent-primary-default")];
+                    }};
+                    const outside = () => JSON.stringify(Array.from(document.querySelectorAll(
+                        "html, body, #dzr-app, .naboo, #page_topbar, #topbar-search, #page_sidebar, #page_content, #page_content button, [role=menu], [role=dialog]"
+                    ), surface));
+                    const inside = () => JSON.stringify([surface(bar), surface(bar.querySelector("button"))]);
+                    const page = outside(), original = inside();
+                    {glass};
+                    {glass};
+                    const applied = document.adoptedStyleSheets.length === 2 &&
+                        outside() === page && inside() !== original;
+                    {classic};
+                    window.themeTest = applied && document.adoptedStyleSheets.length === 1 &&
+                        document.adoptedStyleSheets[0] === own &&
+                        outside() === page && inside() === original;
+                }})()"#);
+                view.evaluate_script(&theme_check).unwrap();
                 let script = settings_button(None);
                 // Repeated page notifications must leave just one visible target.
                 view.evaluate_script(&script).unwrap();
@@ -210,6 +247,7 @@ fn settings_button_click() -> Result<()> {
                 view.evaluate_script(&updated).unwrap();
                 let send = proxy.clone();
                 let center = r#"(() => {
+                    if (!window.themeTest) return [];
                     const buttons = document.querySelectorAll('#deezer-discord-rpc-settings');
                     if (buttons.length !== 1) return [];
                     const {x,y,width,height} = buttons[0].getBoundingClientRect();

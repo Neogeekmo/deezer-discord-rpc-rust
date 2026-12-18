@@ -72,6 +72,7 @@
   "security": "Security",
   "masked": "Hidden address",
   "language": "Language",
+  "theme": "Playback bar and settings",
   "system": "System default",
   "startup": "Start with Windows · applied immediately",
   "restore": "Restore last page, track and position on this device",
