@@ -5,8 +5,8 @@ Set-Location "$PSScriptRoot\.."
 
 if ($PrepareVersionOnly) {
     $number = '(?:0|[1-9][0-9]*)'
-    if ($Tag -cnotmatch "\Av($number\.$number\.$number)\z") {
-        throw "Expected a stable release tag like v1.2.3, got '$Tag'"
+    if ($Tag -cnotmatch "\Av?($number\.$number\.$number)\z") {
+        throw "Expected a stable release tag like v1.2.3 or 1.2.3, got '$Tag'"
     }
     $releaseVersion = $Matches[1]
 
@@ -27,7 +27,7 @@ $package = (cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-J
 if ($LASTEXITCODE -ne 0 -or !$package) { throw 'Cannot read Cargo package metadata' }
 $version = $package.version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Expected a stable Cargo version, got '$version'" }
-if ($Tag -and $Tag -cne "v$version") {
+if ($Tag -and $Tag -cne "v$version" -and $Tag -cne $version) {
     throw "Expected release tag '$Tag' but Cargo reports v$version"
 }
 if ($PrepareVersionOnly) { return }

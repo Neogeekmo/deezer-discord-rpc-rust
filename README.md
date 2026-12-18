@@ -123,7 +123,7 @@ The script writes the unsigned installer and its `.sha256` file to `dist/`. On t
 
 `-SmokeTest` uses a separate application ID and dummy profile to test installation, silent upgrade, restart and both uninstall options. Only an explicit silent update with `/UPDATE=1` relaunches the player. For unattended removal, `unins000.exe /VERYSILENT` keeps user data unless you add `/PURGEDATA=1`.
 
-When publishing a GitHub release, create a new tag on `main` in the form `vMAJOR.MINOR.PATCH` (for example, `v0.4.0`). You can also push the tag from the release commit on `main` using PowerShell.
+When publishing a stable GitHub release, use a tag like `v0.4.0` on `main`. The workflow also accepts `0.4.0`, but older versions of the app require the `v` prefix to detect updates. You can also push the tag from the release commit on `main` using PowerShell.
 
 ```powershell
 $tag = 'v0.4.0'

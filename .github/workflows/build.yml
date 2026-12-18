@@ -3,7 +3,9 @@ name: Rust (Windows x64)
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', '[0-9]+.[0-9]+.[0-9]+']
+  release:
+    types: [published]
   pull_request:
     branches: [main]
 
@@ -12,6 +14,11 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    # Publishing a new tag in the GitHub UI can trigger both push and release.
+    concurrency:
+      group: build-${{ github.ref_type == 'tag' && github.ref || github.run_id }}
+      cancel-in-progress: true
     runs-on: windows-latest
     env:
       RUSTUP_TOOLCHAIN: stable
@@ -22,7 +29,7 @@ jobs:
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
 
       - name: Set Cargo version from release tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: ./packaging/package.ps1 -Tag $env:GITHUB_REF_NAME -PrepareVersionOnly
 
@@ -50,8 +57,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref_type == 'tag'
     needs: build
+    concurrency: publish-${{ github.ref }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,7 +74,11 @@ jobs:
         run: |
           installer="Deezer-Discord-RPC-${GITHUB_REF_NAME#v}-x64-Setup.exe"
           sha256sum --check "$installer.sha256"
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null; then
+          if assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); then
+            if grep -Fxq "$installer" <<< "$assets" && grep -Fxq "$installer.sha256" <<< "$assets"; then
+              echo "Installer and checksum already published for $GITHUB_REF_NAME"
+              exit 0
+            fi
             gh release upload "$GITHUB_REF_NAME" "$installer" "$installer.sha256" --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$GITHUB_REF_NAME" "$installer" "$installer.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

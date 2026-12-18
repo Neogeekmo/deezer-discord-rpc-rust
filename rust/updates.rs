@@ -32,6 +32,7 @@ struct Asset {
 
 struct Package {
     version: Version,
+    tag: String,
     size: u64,
     sha256: [u8; 32],
 }
@@ -45,7 +46,8 @@ fn candidate(raw: &[u8], current: &str) -> Result<Option<Package>> {
     if release.draft || release.prerelease {
         return Ok(None);
     }
-    let version = Version::parse(release.tag_name.strip_prefix('v').ok_or("tag")?)?;
+    let tag = release.tag_name;
+    let version = Version::parse(tag.strip_prefix('v').unwrap_or(&tag))?;
     if !version.pre.is_empty() || !version.build.is_empty() || version <= Version::parse(current)? {
         return Ok(None);
     }
@@ -70,6 +72,7 @@ fn candidate(raw: &[u8], current: &str) -> Result<Option<Package>> {
     }
     Ok(Some(Package {
         version,
+        tag,
         size: asset.size,
         sha256,
     }))
@@ -128,9 +131,9 @@ impl Package {
     // Neither the release metadata nor a WebView can supply an executable URL.
     fn url(&self) -> String {
         format!(
-            "{}/releases/download/v{}/{}",
+            "{}/releases/download/{}/{}",
             env!("CARGO_PKG_REPOSITORY"),
-            self.version,
+            self.tag,
             filename(&self.version)
         )
     }
@@ -394,6 +397,20 @@ mod tests {
     }
 
     #[test]
+    fn unprefixed_release_uses_the_original_tag_for_downloads() {
+        let mut release = release();
+        release["tag_name"] = json!("0.10.0");
+        let package = candidate(release.to_string().as_bytes(), "0.9.9")
+            .unwrap()
+            .unwrap();
+        assert_eq!(package.version.to_string(), "0.10.0");
+        assert_eq!(
+            package.url(),
+            "https://github.com/Neogeekmo/deezer-discord-rpc-rust/releases/download/0.10.0/Deezer-Discord-RPC-0.10.0-x64-Setup.exe"
+        );
+    }
+
+    #[test]
     fn stable_tags_and_matching_windows_asset_only() {
         let mut release = release();
         let parse = |r: &serde_json::Value, v| candidate(r.to_string().as_bytes(), v);
@@ -424,14 +441,17 @@ mod tests {
             bad["assets"][0][field] = invalid;
             assert!(parse(&bad, "0.1.0").is_err());
         }
-        release["assets"] = json!([]);
-        assert!(parse(&release, "0.1.0").is_err());
-        for tag in ["v2.0.0-rc.1", "v2.0.0+build"] {
+        let mut missing = release.clone();
+        missing["assets"] = json!([]);
+        assert!(parse(&missing, "0.1.0").is_err());
+        for tag in ["v2.0.0-rc.1", "v2.0.0+build", "2.0.0-rc.1", "2.0.0+build"] {
             release["tag_name"] = json!(tag);
             assert!(parse(&release, "0.1.0").unwrap().is_none());
         }
-        release["tag_name"] = json!("v1.0.0/../../external");
-        assert!(parse(&release, "0.1.0").is_err());
+        for tag in ["v1.0.0/../../external", "1.0.0/../../external", "vv0.10.0"] {
+            release["tag_name"] = json!(tag);
+            assert!(parse(&release, "0.1.0").is_err());
+        }
     }
 
     fn test_path() -> Result<PathBuf> {
