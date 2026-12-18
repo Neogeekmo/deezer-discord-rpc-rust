@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/Neogeekmo/deezer-discord-rpc-rust/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Neogeekmo/deezer-discord-rpc-rust?style=for-the-badge&amp;color=dfb317"></a>
   <a href="https://github.com/Neogeekmo/deezer-discord-rpc-rust/actions/workflows/build.yml?query=branch%3Amain"><img alt="Windows x64 build" src="https://img.shields.io/github/actions/workflow/status/Neogeekmo/deezer-discord-rpc-rust/build.yml?style=for-the-badge&amp;label=windows%20x64"></a>
-  <a href="Cargo.toml"><img alt="Version on main" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FNeogeekmo%2Fdeezer-discord-rpc-rust%2Fmain%2FCargo.toml&amp;query=%24.package.version&amp;style=for-the-badge&amp;label=source%20version&amp;prefix=v&amp;color=blue"></a>
+  <a href="https://github.com/Neogeekmo/deezer-discord-rpc-rust/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Neogeekmo/deezer-discord-rpc-rust?style=for-the-badge&amp;color=blue"></a>
 
 Play music in the built-in Deezer web player on Windows. By default, the app shares the current track on your Discord profile as `Title - Artist`.
 
@@ -115,15 +115,16 @@ The script writes the unsigned installer and its `.sha256` file to `dist/`. On t
 
 `-SmokeTest` uses a separate application ID and dummy profile to test installation, silent upgrade, restart and both uninstall options. Only an explicit silent update with `/UPDATE=1` relaunches the player. For unattended removal, `unins000.exe /VERYSILENT` keeps user data unless you add `/PURGEDATA=1`.
 
-To publish, set a new stable version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. From the release commit on `main`, derive the tag from Cargo so it matches the version embedded in the app.
+When publishing a GitHub release, create a new tag on `main` in the form `vMAJOR.MINOR.PATCH` (for example, `v0.4.0`). You can also push the tag from the release commit on `main` using PowerShell.
 
 ```powershell
-$version = (cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-Json).packages[0].version
-if (!$version) { throw 'Cannot read the release version' }
-git tag "v$version" && git push --atomic origin main "refs/tags/v$version"
+$tag = 'v0.4.0'
+git tag $tag && git push --atomic origin main "refs/tags/$tag"
 ```
 
-The [Windows workflow](.github/workflows/build.yml) checks the tag before compiling, tests the installer, then publishes the installer and checksum. If a release already exists for that tag, the workflow attaches the files without overwriting existing assets. Branch builds upload workflow artifacts only.
+The [Windows workflow](.github/workflows/build.yml) sets the version in `Cargo.toml` and `Cargo.lock` from the tag before testing and building the app and installer. These changes stay on the runner. You don't need to edit or commit either file.
+
+The workflow tests the installer and publishes it with its checksum. If a release already exists for that tag, the workflow attaches the files without overwriting existing assets. Branch builds use the version in the repository and upload workflow artifacts only.
 
 ### Verify changes
 

@@ -1,15 +1,36 @@
 #Requires -Version 7.2
-param([string]$Tag, [switch]$SmokeTest, [switch]$CheckVersionOnly)
+param([string]$Tag, [switch]$SmokeTest, [switch]$PrepareVersionOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\.."
+
+if ($PrepareVersionOnly) {
+    $number = '(?:0|[1-9][0-9]*)'
+    if ($Tag -cnotmatch "\Av($number\.$number\.$number)\z") {
+        throw "Expected a stable release tag like v1.2.3, got '$Tag'"
+    }
+    $releaseVersion = $Matches[1]
+
+    # Only change [package].version, even if a dependency has its own version field.
+    $inPackage = $false
+    $manifest = foreach ($line in Get-Content -LiteralPath Cargo.toml) {
+        if ($line -match '^\s*\[') { $inPackage = $line -cmatch '^\s*\[package\]' }
+        if ($inPackage -and $line -cmatch '^\s*version\s*=') {
+            'version = "{0}"' -f $releaseVersion
+        } else { $line }
+    }
+    $manifest | Set-Content -LiteralPath Cargo.toml
+    cargo update --workspace
+    if ($LASTEXITCODE) { throw 'Cannot update Cargo.lock for the release' }
+}
+
 $package = (cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-Json).packages[0]
 if ($LASTEXITCODE -ne 0 -or !$package) { throw 'Cannot read Cargo package metadata' }
 $version = $package.version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Expected a stable Cargo version, got '$version'" }
 if ($Tag -and $Tag -cne "v$version") {
-    throw "Tag '$Tag' does not match Cargo.toml (v$version). Update Cargo.toml and Cargo.lock before tagging the release commit."
+    throw "Expected release tag '$Tag' but Cargo reports v$version"
 }
-if ($CheckVersionOnly) { return }
+if ($PrepareVersionOnly) { return }
 cargo build --locked --release
 if ($LASTEXITCODE) { throw 'Cargo build failed' }
 
